@@ -73,3 +73,7 @@ uploads/
 temp/
 tmp/
 '@ | Add-Content -Encoding utf8 .gitignore
+
+# Intermediate reports
+reports/quality_auto/
+reports/quality_grid/

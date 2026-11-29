@@ -9,6 +9,7 @@
 ![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Machine_Learning-F7931E?logo=scikitlearn&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
 ![Status](https://img.shields.io/badge/Status-In_Development-yellow)
+![CI](https://github.com/chnghi/tomatovision/actions/workflows/ci.yml/badge.svg?branch=develop)
 
 ## Overview
 

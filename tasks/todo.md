@@ -1,0 +1,282 @@
+# Danh sách công việc chi tiết: TomatoVision
+
+**Cập nhật:** 29/11/2026 | **Báo cáo cuối kỳ:** 21/12/2026  
+**Kế hoạch liên quan:** `tasks/plan.md`  
+**Trạng thái:** Phân công đề xuất, cần cả nhóm thống nhất.
+
+## 0. Công việc chung và tiến độ hiện tại
+
+- [x] Khởi tạo GitHub, main/develop, README, .gitignore, .gitattributes.
+- [x] Khởi tạo Python 3.11, FastAPI, React + TypeScript + Vite + Tailwind CSS.
+- [x] Kiểm tra API health, Swagger, ESLint, build và CI cơ bản.
+- [x] Tải và tổ chức ba Dataset trong `data/raw/`.
+- [x] Chạy `audit_dataset.py`, `check_duplicate.py`, `check_labels.py`, `check_conflict.py`, `preview_dataset.py`.
+- [ ] Kiểm tra nút kết nối Frontend–Backend; xác nhận CI Badge và quyền tham gia repository.
+- [ ] Nhóm thống nhất phạm vi, phân công, lịch báo cáo lần 1 và 2.
+- [ ] Chốt quy ước BGR uint8, mask 0/255, kích thước ảnh, scale và hợp đồng kết quả.
+- [ ] Tạo GitHub Issues TV-01 đến TV-09, gán thành viên và theo dõi tiến độ.
+
+## 1. Phân công và nguyên tắc làm việc
+
+| Thành viên | Task | Thuật toán chính | Tích hợp |
+|---|---|---|---|
+| Châu Hữu Nghị | TV-01, TV-02, TV-03 | Chuẩn bị dữ liệu, tiền xử lý, phân đoạn, hình thái học | Pipeline + FastAPI |
+| Trần Hữu Lộc | TV-04, TV-05, TV-06 | Hình học, màu sắc, SVM độ chín | React nhập ảnh và kết quả hình học/độ chín |
+| Lê Bá Tâm | TV-07, TV-08, TV-09 | Khoanh vùng nghi ngờ khuyết tật, kết cấu, SVM chất lượng | React kết quả bề mặt, thực nghiệm chung, kiểm thử tích hợp |
+
+Mỗi người tự kiểm thử, thực nghiệm và viết phần báo cáo của module mình. Tỷ lệ mục tiêu khoảng 1/3 mỗi người, điều chỉnh theo khối lượng thực tế. Làm song song ngay khi có quy ước ảnh/mask; không đợi toàn bộ phân đoạn hoàn thành mới bắt đầu các module còn lại.
+
+Mỗi task có nhánh `feature/tv-XX-*`, PR về `develop`. Không push trực tiếp `main`. Không commit ảnh gốc, ảnh tăng cường, mô hình lớn hoặc môi trường cài đặt. Không đưa MSSV lên repository public. Code ngắn, ưu tiên tiếng Việt khi phù hợp, giữ thuật ngữ kỹ thuật thông dụng.
+
+## 2. Châu Hữu Nghị – Dữ liệu, tiền xử lý, phân đoạn và Backend
+
+### TV-01 – Chuẩn bị dữ liệu sạch
+
+**Mục tiêu:** Tạo manifest tái lập được cho ba bộ dữ liệu, không chỉnh sửa `data/raw/`.
+
+**Đầu việc:**
+- [ ] Lưu kết quả kiểm kê vào `reports/dataset_audit.md` và ghi nguồn, giấy phép, cách tải/giải nén vào `data/README.md`.
+- [ ] Viết script tạo manifest CSV: nguồn, đường dẫn tương đối, nhãn gốc/chuẩn, SHA-256, nhóm ảnh nguồn nếu biết, split, trạng thái và lý do loại.
+- [ ] Tomato Fruits: loại nhóm xung đột và bản sao theo hash trong từng bài toán; kiểm tra Three Classes còn 1.556 nội dung theo SHA-256 trước lọc khác; không gộp Two Classes như nguồn độc lập.
+- [ ] Laboro: giữ 161 ảnh Test; chia 643 ảnh Train thành train/val theo ảnh nguồn (dự kiến 80/20), tạo ROI/mask từ Polygon; mọi trái cùng ảnh cùng split. Quy đổi nhãn green/half_ripened/fully_ripened.
+- [ ] Quality Grading: ưu tiên ảnh gốc một trái; Tâm hỗ trợ kiểm tra ảnh nhiều trái và tính phù hợp của nhãn. Chia train/val/test dự kiến 70/15/15 theo lớp và nhóm ảnh nếu biết.
+- [ ] Kiểm tra gần trùng, ảnh liên tiếp và chồng lấn giữa các split; báo rõ giới hạn khi không xác định được mã từng trái. Không sử dụng ảnh tăng cường cho baseline.
+- [ ] Dùng seed 42, lưu thống kê trước/sau lọc, kiểm tra manifest và gửi dữ liệu mẫu/hợp đồng mask cho Lộc, Tâm.
+
+**Tệp:** `scripts/prepare_dataset.py`, `data/README.md`, `data/splits/`, `reports/dataset_audit.md`.
+
+**Nghiệm thu:**
+- [ ] Chạy `python scripts/prepare_dataset.py` tạo manifest; đường dẫn hợp lệ, nhãn hợp lệ, số lượng theo lớp/split được thống kê.
+- [ ] Không trùng hash/nhóm nguồn đã biết giữa split của cùng bài toán; không thay đổi dữ liệu gốc.
+- [ ] Có giải thích ảnh bị loại, trường hợp chưa kiểm tra được và cách dùng Test độc lập.
+
+**Phụ thuộc:** Không; cần Lộc/Tâm thống nhất định dạng manifest và tiêu chí chọn mẫu.  
+**Mốc đề xuất:** 05/12; cung cấp ảnh/mask mẫu sớm hơn.  
+**Khối lượng:** Cao, cần hoàn thành phần lõi sớm để nhóm chạy song song.
+
+### TV-02 – Tiền xử lý, phân đoạn và hình thái học
+
+**Mục tiêu:** Tách vùng một trái trên nền kiểm soát; thực nghiệm thêm trên Laboro.
+
+**Đầu việc:**
+- [ ] Chuẩn hóa ảnh giữ tỷ lệ, kiểm tra ảnh hợp lệ, giữ scale và ảnh gốc.
+- [ ] Thử Gaussian/Median, CLAHE kênh L* có thể bật/tắt, phát hiện vùng chói.
+- [ ] Thử HSV/Lab và Otsu trên kênh phù hợp; Opening, Closing, Fill Holes; contour hoặc connected components.
+- [ ] Xác định mask quả, loại nhiễu, trả trạng thái khi không tách được hoặc ảnh ngoài phạm vi.
+- [ ] Tạo mask chuẩn từ Polygon Laboro, xem overlay trên mẫu; so sánh các phương pháp trên Validation. Đánh giá toàn ảnh và ROI chuẩn riêng biệt, không dùng nhãn Test làm đầu vào pipeline tự động.
+- [ ] Xuất ảnh trước/sau từng bước, IoU, Dice, thời gian chạy, trường hợp sai; bổ sung mask thủ công ảnh nền đơn giản nếu khả thi.
+
+**Tệp:** `backend/vision/preprocess.py`, `backend/vision/segmentation.py`, `scripts/eval_segmentation.py`, `backend/tests/test_preprocess.py`, `backend/tests/test_segmentation.py`.
+
+**Nghiệm thu:**
+- [ ] Ảnh và mask đúng kiểu dữ liệu, kích thước và hệ tọa độ; mask nhị phân 0/255; ảnh lỗi/mask rỗng được xử lý.
+- [ ] Có baseline trước và sau hình thái học, ảnh minh họa cùng mẫu và IoU/Dice trên tập có ground truth; báo đúng phạm vi ROI hay toàn ảnh.
+- [ ] `python -m pytest backend/tests/test_preprocess.py backend/tests/test_segmentation.py -q` chạy thành công.
+
+**Phụ thuộc:** TV-01 cho tập thực nghiệm; có thể bắt đầu với ảnh/mask mẫu.  
+**Mốc đề xuất:** baseline 05/12, thực nghiệm Validation 12/12, Test sau khóa phương pháp.  
+**Khối lượng:** Cao.
+
+### TV-03 – Pipeline và FastAPI
+
+**Mục tiêu:** Tích hợp bốn tiêu chí thành API kiểm định đơn giản.
+
+**Đầu việc:**
+- [ ] Chốt hợp đồng hàm với Lộc/Tâm, dùng `pipeline.py` điều phối các module thay vì viết lại thuật toán.
+- [ ] Giữ API root/health; bổ sung `POST /api/v1/analyze` nhận multipart ảnh và `px_per_cm` tùy chọn.
+- [ ] Kiểm tra định dạng, dung lượng và kích thước ảnh; trả lỗi/cảnh báo rõ khi ảnh không hợp lệ, không có mask/model/hiệu chuẩn.
+- [ ] Trả JSON kết quả bốn tiêu chí, đơn vị, ảnh trung gian (base64 hoặc cơ chế đã thống nhất); không lưu ảnh mặc định.
+- [ ] Dùng kết quả mẫu ghi rõ là giả lập khi phát triển giao diện; sau tích hợp phải thay bằng module thật. Không huấn luyện model trong request.
+- [ ] Bổ sung kiểm thử API và hướng dẫn chạy Backend/Frontend trong README; phối hợp Tâm tích hợp và kiểm tra CI.
+
+**Tệp:** `backend/vision/pipeline.py`, `backend/app/main.py`, `backend/tests/test_api.py`, `README.md` (hướng dẫn chạy; phối hợp review).
+
+**Nghiệm thu:**
+- [ ] Health API tiếp tục hoạt động, Swagger hiển thị API analyze; thử tải ảnh hợp lệ và ảnh lỗi.
+- [ ] API trả kết quả thật sau tích hợp, không trả cm nếu chưa hiệu chuẩn, không giả định có vùng lỗi.
+- [ ] `python -m pytest backend/tests/test_api.py -q` thành công; React gọi được API.
+
+**Phụ thuộc:** Hợp đồng TV-02/04/05/07/08; tích hợp hoàn chỉnh sau khi các module sẵn sàng.  
+**Mốc đề xuất:** API sơ bộ 12/12, tích hợp 18/12.  
+**Khối lượng:** Trung bình–cao.
+
+## 3. Trần Hữu Lộc – Hình học, màu sắc, độ chín và Frontend
+
+### TV-04 – Phân tích kích thước và hình dạng
+
+**Mục tiêu:** Định lượng hình chiếu 2D từ mask quả; quy đổi vật lý chỉ khi đủ điều kiện.
+
+**Đầu việc:**
+- [ ] Tính diện tích pixel, chu vi, đường kính tương đương, trục dài/ngắn, Circularity, Eccentricity và Solidity.
+- [ ] Xử lý mask rỗng, contour nhỏ, trường hợp không fit được ellipse hoặc mẫu số bằng 0; giữ đơn vị và scale đúng.
+- [ ] Vẽ contour, ellipse hoặc trục trên ảnh; nhận xét độ tròn/độ đều theo chỉ số. Chỉ đặt ngưỡng phân nhóm khi có mẫu và căn cứ thực nghiệm.
+- [ ] Nếu đủ thời gian, kiểm tra hiệu chuẩn bằng vật chuẩn cùng mặt phẳng, tính cm/cm², đánh giá sai số so với kích thước đo thực tế. Không mặc định ngưỡng 5,5/7 cm cũ.
+- [ ] Kiểm tra bằng mask hình học có giá trị biết trước và ảnh Tomato Fruits/Laboro phù hợp; đo ảnh hưởng của resize và sai số mask.
+
+**Tệp:** `backend/vision/geometry.py`, `backend/tests/test_geometry.py`, kết quả `reports/geometry_*`.
+
+**Nghiệm thu:**
+- [ ] Các chỉ số có giá trị hợp lệ hoặc trả trạng thái không tính được; không NaN/Inf không xử lý.
+- [ ] Kiểm thử mask tròn, elip, rỗng; ghi cách tính, sai lệch và ảnh overlay; không gọi diện tích hình chiếu là diện tích bề mặt thật.
+- [ ] `python -m pytest backend/tests/test_geometry.py -q` thành công.
+
+**Phụ thuộc:** Hợp đồng mask TV-02; có thể code với mask chuẩn/mẫu ngay.  
+**Mốc đề xuất:** module 05/12, thực nghiệm 12/12.  
+**Khối lượng:** Trung bình–cao.
+
+### TV-05 – Đặc trưng màu và SVM độ chín
+
+**Mục tiêu:** Phân loại Chưa chín/Đang chín/Chín theo nhãn Laboro.
+
+**Đầu việc:**
+- [ ] Tính thống kê và histogram HSV/Lab trong mask, xử lý pixel chói hợp lý; vector cố định, có tên đặc trưng và không NaN/Inf.
+- [ ] Xây baseline ngưỡng màu; dùng ROI Polygon để huấn luyện từ manifest Laboro, giữ ảnh nguồn cùng split.
+- [ ] Huấn luyện `Pipeline(StandardScaler, SVC)` với Linear/RBF; thử class_weight do mất cân bằng; Polynomial nếu đủ thời gian.
+- [ ] Chọn đặc trưng/tham số trên Validation; lưu model và metadata (nhãn, feature order, cấu hình) bằng Joblib. Không chọn tham số trên Test.
+- [ ] Đánh giá Accuracy, macro-F1, Precision/Recall từng lớp, Confusion Matrix; phân biệt kết quả ROI chuẩn với kết quả pipeline tự động; ghi thời gian chạy và mẫu sai.
+- [ ] Kiểm thử bổ sung trên Tomato Fruits/Maturity Detection chỉ với nhãn tương thích được xác nhận; không tự gán nhãn đang chín cho Unripe/Immature.
+
+**Tệp:** `backend/vision/ripeness.py`, `scripts/train_ripeness.py`, `backend/tests/test_ripeness.py`, `models/ripeness.joblib`, `reports/ripeness_*`.
+
+**Nghiệm thu:**
+- [ ] Script train tạo model và số liệu Validation; model được lưu/nạp, dự đoán đúng tập nhãn cho ảnh hợp lệ.
+- [ ] Có kết quả baseline và SVM trên cùng giao thức; báo rõ Test theo ảnh nguồn, không công bố số dự đoán chưa đo.
+- [ ] `python -m pytest backend/tests/test_ripeness.py -q` thành công.
+
+**Phụ thuộc:** TV-01 cho manifest/ROI; TV-02 cho đánh giá pipeline tự động.  
+**Mốc đề xuất:** đặc trưng 05/12, baseline 12/12, khóa mô hình và Test 18/12.  
+**Khối lượng:** Cao.
+
+### TV-06 – Giao diện nhập ảnh, độ chín và hình học
+
+**Mục tiêu:** Giao diện tiếng Việt gọn, hiển thị được kết quả thuật toán do Lộc phụ trách.
+
+**Đầu việc:**
+- [ ] Tạo giao diện tải ảnh, xem trước, gửi API; trạng thái đang xử lý/lỗi/chưa có kết quả.
+- [ ] Hiển thị nhãn độ chín, đặc trưng màu và kích thước/hình dạng kèm đơn vị và diễn giải ngắn.
+- [ ] Chỉ hiện nhập hiệu chuẩn hoặc cm khi nhóm hoàn thành tính năng này; ưu tiên tải ảnh trước, camera điện thoại nếu đủ thời gian (HTTPS/secure context).
+- [ ] Phối hợp Tâm thống nhất giao diện, kiểu dữ liệu TS và component; Tâm phụ trách component kết quả chất lượng riêng, tránh sửa đồng thời `App.tsx`.
+
+**Tệp:** `frontend/src/App.tsx` (Lộc phụ trách bố cục), `frontend/src/components/AnhDauVao.tsx`, `frontend/src/components/KetQuaHinhHoc.tsx`, `frontend/src/components/KetQuaDoChin.tsx`, `frontend/src/services/api.ts`.
+
+**Nghiệm thu:**
+- [ ] Tải ảnh và gọi API; hiển thị kết quả thật, trạng thái lỗi rõ, bố cục dùng được trên máy tính/điện thoại.
+- [ ] `npm run lint` và `npm run build` trong frontend thành công.
+
+**Phụ thuộc:** Hợp đồng TV-03; có thể dùng dữ liệu mẫu ghi rõ giả lập trước khi API sẵn sàng.  
+**Mốc đề xuất:** giao diện sơ bộ 12/12, kết nối 18/12.  
+**Khối lượng:** Trung bình.
+
+## 4. Lê Bá Tâm – Bề mặt, SVM chất lượng, thực nghiệm và tích hợp
+
+### TV-07 – Khoanh vùng nghi ngờ khuyết tật
+
+**Mục tiêu:** Xác định vùng bất thường có thể quan sát trên ảnh, không nhầm với mô hình phân loại cấp ảnh.
+
+**Đầu việc:**
+- [ ] Phân tích màu/độ sáng cục bộ trong mask quả, thử ngưỡng HSV/Lab, loại điểm chói, nhiễu nhỏ và vùng ngoài quả.
+- [ ] Tạo mask nghi ngờ và overlay; tính tỷ lệ pixel vùng nghi ngờ so với mask quả, xử lý trường hợp mask rỗng.
+- [ ] Quan sát ảnh Fresh/Rotten và Tomato Fruits; kiểm tra các tình huống dễ nhầm cuống, bóng, chói, chuyển màu tự nhiên.
+- [ ] Nếu đủ thời gian, gán mask lỗi thủ công trên mẫu riêng để đánh giá IoU/Dice; nếu không có mask chuẩn thì chỉ báo cáo định tính và tỷ lệ ước tính.
+
+**Tệp:** `backend/vision/defects.py`, `backend/tests/test_defects.py`, kết quả `reports/defects_*`.
+
+**Nghiệm thu:**
+- [ ] Mask lỗi không vượt mask quả; tỷ lệ nằm trong 0–100% hoặc trạng thái không tính được; hiển thị vị trí rõ.
+- [ ] Có ví dụ đúng/sai và giải thích hiện tượng nhầm; không coi vùng nghi ngờ là kết luận xác định bệnh hoặc hư hỏng.
+- [ ] `python -m pytest backend/tests/test_defects.py -q` thành công.
+
+**Phụ thuộc:** Hợp đồng mask/chói TV-02; bắt đầu bằng mask mẫu.  
+**Mốc đề xuất:** baseline 05/12, thực nghiệm 12/12.  
+**Khối lượng:** Cao.
+
+### TV-08 – Đặc trưng kết cấu và SVM chất lượng
+
+**Mục tiêu:** Phân loại Fresh/Rotten trên ảnh từng trái có nhãn phù hợp.
+
+**Đầu việc:**
+- [ ] Hỗ trợ TV-01 lọc ảnh một trái trong Quality Grading – Original; loại/cách ly ảnh nhiều trái có nhãn không đủ chi tiết.
+- [ ] Trích đặc trưng GLCM (Contrast, Homogeneity, Energy, Correlation; thêm Dissimilarity/LBP nếu cần), thống kê màu và vùng nghi ngờ nếu phù hợp; tránh đặc trưng nền, giữ quy tắc ROI nhất quán.
+- [ ] Huấn luyện `Pipeline(StandardScaler, SVC)` Linear/RBF; thử class_weight; so sánh đặc trưng màu với màu + kết cấu trên Validation.
+- [ ] Lưu model Joblib và metadata; đánh giá trên Test sau khóa mô hình: Accuracy, macro-F1, Precision/Recall, Recall Rotten, Confusion Matrix, thời gian chạy.
+- [ ] Nếu dùng Tomato Fruits Healthy/Reject, kiểm tra ý nghĩa nhãn và báo kết quả riêng, không mặc định Reject = Rotten.
+
+**Tệp:** `backend/vision/quality.py`, `scripts/train_quality.py`, `backend/tests/test_quality.py`, `models/quality.joblib`, `reports/quality_*`.
+
+**Nghiệm thu:**
+- [ ] Manifest cuối ghi rõ số lượng ảnh phù hợp theo lớp/split; không dùng ảnh tăng cường không truy được nguồn trong Test/Train baseline.
+- [ ] Vector đặc trưng cố định, model lưu/nạp được; có so sánh thực nghiệm và mẫu dự đoán sai.
+- [ ] `python -m pytest backend/tests/test_quality.py -q` thành công.
+
+**Phụ thuộc:** TV-01, hợp đồng TV-02; TV-07 nếu thêm đặc trưng vùng nghi ngờ. Có thể huấn luyện baseline màu/kết cấu không cần đợi TV-07.  
+**Mốc đề xuất:** đặc trưng 05/12, baseline 12/12, khóa mô hình và Test 18/12.  
+**Khối lượng:** Cao.
+
+### TV-09 – Giao diện bề mặt, tổng hợp thực nghiệm và kiểm thử tích hợp
+
+**Mục tiêu:** Hiển thị đúng kết quả, thống nhất giao thức thực nghiệm và kiểm tra toàn hệ thống.
+
+**Đầu việc:**
+- [ ] Tạo component hiển thị Fresh/Rotten, vùng nghi ngờ/tỷ lệ và cảnh báo giới hạn; hiển thị ảnh trung gian; bàn giao component cho Lộc ghép bố cục.
+- [ ] Viết `scripts/evaluate.py` tổng hợp số liệu từ các script của từng người, không huấn luyện lại trên Test. Chuẩn bị mẫu CSV dùng chung ngay tuần đầu để mọi người xuất kết quả thống nhất.
+- [ ] Tổng hợp IoU/Dice, chỉ số hình học, Accuracy/macro-F1/Recall từng lớp và Confusion Matrix theo từng bài toán; ghi nguồn, split, điều kiện đánh giá, seed và cấu hình. Không trộn chỉ số ROI chuẩn với pipeline tự động.
+- [ ] Viết test tích hợp không phụ thuộc dataset lớn: ảnh mẫu nhỏ, mask hình học, model giả lập có ghi rõ dùng cho test hoặc model fixture; kiểm tra ảnh hợp lệ/lỗi, mask rỗng, thiếu model, không hiệu chuẩn và JSON API.
+- [ ] Phối hợp chạy thử tải ảnh thật từ ba nguồn và ảnh tự chụp nếu có; ghi trường hợp thành công/thất bại, không nhận kết quả giả lập làm kết quả thực nghiệm.
+- [ ] Kiểm tra Pytest, ESLint, build và GitHub Actions; tổng hợp báo cáo/demo cùng hai thành viên.
+
+**Tệp:** `frontend/src/components/KetQuaBeMat.tsx`, `frontend/src/components/CacBuocXuLy.tsx`, `scripts/evaluate.py`, `backend/tests/test_pipeline.py`, `reports/experiment_results.md`, `reports/experiment_metrics.csv`, biểu đồ trong `reports/`.
+
+**Nghiệm thu:**
+- [ ] `python scripts/evaluate.py` xuất báo cáo từ số liệu thật; thiếu kết quả thì báo thiếu, không tự điền số.
+- [ ] `python -m pytest backend/tests -q` thành công; frontend lint/build và CI xanh; ảnh thực tế cho thấy API và UI kết nối được.
+- [ ] Báo cáo tách rõ kết quả phân đoạn, độ chín, hình học, chất lượng; vùng lỗi và cm chỉ ghi trong phạm vi có căn cứ.
+
+**Phụ thuộc:** Hợp đồng API/UI TV-03/06 và định dạng số liệu TV-02/04/05/07/08; có thể viết test và khung báo cáo trước.  
+**Mốc đề xuất:** mẫu báo cáo 05/12, component/test sơ bộ 12/12, tích hợp 18/12.  
+**Khối lượng:** Trung bình–cao; các thành viên tự chịu trách nhiệm kết quả module mình, Tâm không phải làm lại toàn bộ thực nghiệm.
+
+## 5. Checkpoint và báo cáo
+
+### Checkpoint 1 – Nền tảng thuật toán (đề xuất 05/12)
+
+- [ ] Phân công và hợp đồng img/mask được chốt; manifest và split có thống kê, không ghi đè ảnh gốc.
+- [ ] Nghị có baseline tiền xử lý/phân đoạn; Lộc có hình học và đặc trưng màu; Tâm có vùng nghi ngờ và đặc trưng kết cấu chạy trên mask mẫu.
+- [ ] Cả ba có hình minh họa hoặc kết quả bước đầu và phần lý thuyết mình phụ trách.
+
+### Checkpoint 2 – Chức năng lõi (đề xuất 12/12)
+
+- [ ] Hai mô hình SVM baseline huấn luyện được; có kết quả Validation, chưa sử dụng Test để chọn tham số.
+- [ ] Có kết quả phân đoạn, hình học và bề mặt; API và giao diện tải ảnh sơ bộ.
+- [ ] Ghi rõ khó khăn, mẫu sai và quyết định giữ/bỏ tính năng mở rộng.
+
+### Checkpoint 3 – Hoàn tất (đề xuất 18–20/12)
+
+- [ ] Khóa mô hình/ngưỡng và chạy Test, tổng hợp kết quả thực tế; không thay đổi tham số theo Test.
+- [ ] Web hiển thị đủ bốn tiêu chí và ảnh trung gian; có cảnh báo trường hợp ngoài phạm vi.
+- [ ] Kiểm thử toàn hệ thống, CI xanh, README hướng dẫn chạy, nguồn dữ liệu và giới hạn rõ ràng.
+- [ ] Merge bản ổn định vào main; chuẩn bị slide, báo cáo, ảnh demo, phân chia thuyết trình.
+- [ ] Báo cáo cuối kỳ lần 3 ngày 21/12/2026.
+
+Các ngày Checkpoint là mốc nội bộ đề xuất, không thay thế lịch báo cáo chính thức của giảng viên. Nếu thiếu thời gian, bỏ camera/quét nhiều góc/đo cm/phân đoạn nền phức tạp trước; giữ phần thuật toán lõi và thực nghiệm trung thực.
+
+## 6. Lệnh kiểm tra chung
+
+Chạy tại thư mục gốc TomatoVision với môi trường `.venv`:
+
+```powershell
+python -m pip check
+python -m pytest backend/tests -q
+python -m uvicorn backend.app.main:app --reload
+```
+
+Terminal khác:
+
+```powershell
+cd frontend
+npm ci
+npm run lint
+npm run build
+npm run dev
+```
+
+Trước khi commit, kiểm tra `git status` và `git diff --cached --stat`; chỉ add file đúng phạm vi task. CI không chạy huấn luyện toàn bộ Dataset. Các script mới và lệnh riêng theo task chỉ chạy được sau khi được triển khai.

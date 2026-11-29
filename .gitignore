@@ -1,0 +1,75 @@
+@'
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Testing and cache
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Datasets
+data/*
+!data/README.md
+
+# Trained models
+models/*
+!models/.gitkeep
+
+# Generated outputs
+outputs/
+reports/generated/
+*.log
+
+# Large archives
+*.zip
+*.rar
+*.7z
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+'@ | Set-Content -Encoding utf8 .gitignore
+
+@'
+
+# Node.js and React
+node_modules/
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python tools
+.pyright/
+.ipynb_checkpoints/
+
+# Application runtime
+uploads/
+temp/
+tmp/
+'@ | Add-Content -Encoding utf8 .gitignore

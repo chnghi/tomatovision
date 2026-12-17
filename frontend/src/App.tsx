@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CacBuocXuLy, type AnhTrungGian } from './components/CacBuocXuLy'
+import {
+  KetQuaBeMat,
+  type KetQuaBeMatDuLieu,
+} from './components/KetQuaBeMat'
 
 interface KetQuaPhanTich {
   label: string
@@ -7,11 +12,9 @@ interface KetQuaPhanTich {
   probabilities: Record<string, number>
   processing_time_ms: number
   key_features: Record<string, number>
-  visuals: {
-    original: string
-    mask: string
-    segmented: string
-  }
+  surface?: KetQuaBeMatDuLieu
+  warnings?: string[]
+  visuals: AnhTrungGian
 }
 
 const THONG_TIN_NHAN: Record<
@@ -147,7 +150,7 @@ function App() {
               TomatoVision
             </h1>
             <p className="text-sm text-slate-600 mt-0.5">
-              Phân tích độ chín cà chua
+              Phân tích độ chín và chất lượng bề mặt cà chua
             </p>
           </div>
           {loiKetNoi && (
@@ -254,42 +257,9 @@ function App() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-2 text-center">
-                <p className="text-sm font-medium text-slate-700">Ảnh gốc</p>
-                <div className="w-full h-48 bg-slate-100 rounded-lg border border-slate-200 flex items-center justify-center p-2">
-                  <img
-                    src={ketQua.visuals.original}
-                    alt="Ảnh gốc"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2 text-center">
-                <p className="text-sm font-medium text-slate-700">
-                  Vùng nhận diện
-                </p>
-                <div className="w-full h-48 bg-slate-900 rounded-lg border border-slate-200 flex items-center justify-center p-2">
-                  <img
-                    src={ketQua.visuals.mask}
-                    alt="Vùng nhận diện"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2 text-center">
-                <p className="text-sm font-medium text-slate-700">
-                  Ảnh tách nền
-                </p>
-                <div className="w-full h-48 bg-slate-900 rounded-lg border border-slate-200 flex items-center justify-center p-2">
-                  <img
-                    src={ketQua.visuals.segmented}
-                    alt="Ảnh tách nền"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                </div>
-              </div>
-            </div>
+            <CacBuocXuLy visuals={ketQua.visuals} />
+
+            {ketQua.surface && <KetQuaBeMat beMat={ketQua.surface} />}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">

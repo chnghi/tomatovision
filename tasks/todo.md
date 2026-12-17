@@ -1,5 +1,5 @@
 Danh sách công việc chi tiết: TomatoVision
-Cập nhật: 29/11/2026 | Báo cáo cuối kỳ: 21/12/2026
+Cập nhật: 17/12/2026 | Báo cáo cuối kỳ: 21/12/2026
 Kế hoạch liên quan: tasks/plan.md
 Trạng thái: TV-01 đã hoàn thành phần chuẩn bị dữ liệu cơ bản và kiểm thử cục bộ; đang chờ commit, push, merge và bàn giao. Phân công đề xuất, cần cả nhóm thống nhất.
 0. Công việc chung và tiến độ hiện tại
@@ -150,16 +150,16 @@ TV-07 – Khoanh vùng nghi ngờ khuyết tật
 Mục tiêu: Xác định vùng bất thường có thể quan sát trên ảnh, không nhầm với mô hình phân loại cấp ảnh.
 
 Đầu việc:
-- [ ] Phân tích màu/độ sáng cục bộ trong mask quả, thử ngưỡng HSV/Lab, loại điểm chói, nhiễu nhỏ và vùng ngoài quả.
-- [ ] Tạo mask nghi ngờ và overlay; tính tỷ lệ pixel vùng nghi ngờ so với mask quả, xử lý trường hợp mask rỗng.
-- [ ] Quan sát ảnh Fresh/Rotten và Tomato Fruits; kiểm tra các tình huống dễ nhầm cuống, bóng, chói, chuyển màu tự nhiên.
-- [ ] Nếu đủ thời gian, gán mask lỗi thủ công trên mẫu riêng để đánh giá IoU/Dice; nếu không có mask chuẩn thì chỉ báo cáo định tính và tỷ lệ ước tính.
+- [x] Phân tích màu/độ sáng cục bộ trong mask quả, thử ngưỡng HSV/Lab, loại điểm chói, nhiễu nhỏ và vùng ngoài quả.
+- [x] Tạo mask nghi ngờ và overlay; tính tỷ lệ pixel vùng nghi ngờ so với mask quả, xử lý trường hợp mask rỗng.
+- [x] Quan sát ảnh Fresh/Rotten và Tomato Fruits; kiểm tra các tình huống dễ nhầm cuống, bóng, chói, chuyển màu tự nhiên (đã xuất phân tích định tính trên Quality Grading Validation trong `reports/defects_analysis.md` và `reports/defects_examples.png`).
+- [x] Nếu đủ thời gian, gán mask lỗi thủ công trên mẫu riêng để đánh giá IoU/Dice; nếu không có mask chuẩn thì chỉ báo cáo định tính và tỷ lệ ước tính (đã báo cáo định tính và tỷ lệ ước tính, không có mask lỗi chuẩn).
 Tệp: backend/vision/defects.py, backend/tests/test_defects.py, kết quả reports/defects_*.
 
 Nghiệm thu:
-- [ ] Mask lỗi không vượt mask quả; tỷ lệ nằm trong 0–100% hoặc trạng thái không tính được; hiển thị vị trí rõ.
-- [ ] Có ví dụ đúng/sai và giải thích hiện tượng nhầm; không coi vùng nghi ngờ là kết luận xác định bệnh hoặc hư hỏng.
-- [ ] python -m pytest backend/tests/test_defects.py -q thành công.
+- [x] Mask lỗi không vượt mask quả; tỷ lệ nằm trong 0–100% hoặc trạng thái không tính được; hiển thị vị trí rõ.
+- [x] Có ví dụ đúng/sai và giải thích hiện tượng nhầm; không coi vùng nghi ngờ là kết luận xác định bệnh hoặc hư hỏng.
+- [x] python -m pytest backend/tests/test_defects.py -q thành công.
 Phụ thuộc: Hợp đồng mask/chói TV-02; bắt đầu bằng mask mẫu.
 Mốc đề xuất: baseline 05/12, thực nghiệm 12/12.
 Khối lượng: Cao.
@@ -168,17 +168,17 @@ Mục tiêu: Phân loại Fresh/Rotten trên ảnh từng trái có nhãn phù h
 
 Đầu việc:
 - [x] Dữ liệu Quality Grading – Original đã được lọc ảnh một trái trong TV-01 (1.090 ảnh); không sử dụng ảnh nhiều trái cho mô hình phân loại từng trái.
-- [ ] Tâm tiếp nhận quality_split.csv, kiểm tra định dạng và sử dụng đúng split đã chốt.
-- [ ] Trích đặc trưng GLCM (Contrast, Homogeneity, Energy, Correlation; thêm Dissimilarity/LBP nếu cần), thống kê màu và vùng nghi ngờ nếu phù hợp; tránh đặc trưng nền, giữ quy tắc ROI nhất quán.
-- [ ] Huấn luyện Pipeline(StandardScaler, SVC) Linear/RBF; thử class_weight; so sánh đặc trưng màu với màu + kết cấu trên Validation.
-- [ ] Lưu model Joblib và metadata; đánh giá trên Test sau khóa mô hình: Accuracy, macro-F1, Precision/Recall, Recall Rotten, Confusion Matrix, thời gian chạy.
+- [x] Tâm tiếp nhận quality_split.csv, kiểm tra định dạng và sử dụng đúng split đã chốt.
+- [x] Trích đặc trưng GLCM (Contrast, Homogeneity, Energy, Correlation; thêm Dissimilarity/LBP nếu cần), thống kê màu và vùng nghi ngờ nếu phù hợp; tránh đặc trưng nền, giữ quy tắc ROI nhất quán.
+- [x] Huấn luyện Pipeline(StandardScaler, SVC) Linear/RBF; thử class_weight; so sánh đặc trưng màu với màu + kết cấu trên Validation.
+- [x] Lưu model Joblib và metadata; đánh giá trên Test sau khóa mô hình: Accuracy, macro-F1, Precision/Recall, Recall Rotten, Confusion Matrix, thời gian chạy.
 - [ ] Nếu dùng Tomato Fruits Healthy/Reject, kiểm tra ý nghĩa nhãn và báo kết quả riêng, không mặc định Reject = Rotten.
 Tệp: backend/vision/quality.py, scripts/train_quality.py, backend/tests/test_quality.py, models/quality.joblib, reports/quality_*.
 
 Nghiệm thu:
-- [ ] Manifest cuối ghi rõ số lượng ảnh phù hợp theo lớp/split; không dùng ảnh tăng cường không truy được nguồn trong Test/Train baseline.
-- [ ] Vector đặc trưng cố định, model lưu/nạp được; có so sánh thực nghiệm và mẫu dự đoán sai.
-- [ ] python -m pytest backend/tests/test_quality.py -q thành công.
+- [x] Manifest cuối ghi rõ số lượng ảnh phù hợp theo lớp/split; không dùng ảnh tăng cường không truy được nguồn trong Test/Train baseline.
+- [x] Vector đặc trưng cố định, model lưu/nạp được; có so sánh thực nghiệm và mẫu dự đoán sai.
+- [x] python -m pytest backend/tests/test_quality.py -q thành công.
 Phụ thuộc: TV-01, hợp đồng TV-02; TV-07 nếu thêm đặc trưng vùng nghi ngờ. Có thể huấn luyện baseline màu/kết cấu không cần đợi TV-07.
 Mốc đề xuất: đặc trưng 05/12, baseline 12/12, khóa mô hình và Test 18/12.
 Khối lượng: Cao.
@@ -186,18 +186,18 @@ TV-09 – Giao diện bề mặt, tổng hợp thực nghiệm và kiểm thử 
 Mục tiêu: Hiển thị đúng kết quả, thống nhất giao thức thực nghiệm và kiểm tra toàn hệ thống.
 
 Đầu việc:
-- [ ] Tạo component hiển thị Fresh/Rotten, vùng nghi ngờ/tỷ lệ và cảnh báo giới hạn; hiển thị ảnh trung gian; bàn giao component cho Lộc ghép bố cục.
-- [ ] Viết scripts/evaluate.py tổng hợp số liệu từ các script của từng người, không huấn luyện lại trên Test. Chuẩn bị mẫu CSV dùng chung ngay tuần đầu để mọi người xuất kết quả thống nhất.
-- [ ] Tổng hợp IoU/Dice, chỉ số hình học, Accuracy/macro-F1/Recall từng lớp và Confusion Matrix theo từng bài toán; ghi nguồn, split, điều kiện đánh giá, seed và cấu hình. Không trộn chỉ số ROI chuẩn với pipeline tự động.
-- [ ] Viết test tích hợp không phụ thuộc dataset lớn: ảnh mẫu nhỏ, mask hình học, model giả lập có ghi rõ dùng cho test hoặc model fixture; kiểm tra ảnh hợp lệ/lỗi, mask rỗng, thiếu model, không hiệu chuẩn và JSON API.
+- [x] Tạo component hiển thị Fresh/Rotten, vùng nghi ngờ/tỷ lệ và cảnh báo giới hạn; hiển thị ảnh trung gian; bàn giao component cho Lộc ghép bố cục.
+- [x] Viết scripts/evaluate.py tổng hợp số liệu từ các script của từng người, không huấn luyện lại trên Test. Chuẩn bị mẫu CSV dùng chung ngay tuần đầu để mọi người xuất kết quả thống nhất.
+- [x] Tổng hợp IoU/Dice, chỉ số hình học, Accuracy/macro-F1/Recall từng lớp và Confusion Matrix theo từng bài toán; ghi nguồn, split, điều kiện đánh giá, seed và cấu hình. Không trộn chỉ số ROI chuẩn với pipeline tự động (đã nạp TV-07/TV-08 và báo thiếu rõ cho các module chưa có tệp JSON chuẩn).
+- [x] Viết test tích hợp không phụ thuộc dataset lớn: ảnh mẫu nhỏ, mask hình học, model giả lập có ghi rõ dùng cho test hoặc model fixture; kiểm tra ảnh hợp lệ/lỗi, mask rỗng, thiếu model, không hiệu chuẩn và JSON API.
 - [ ] Phối hợp chạy thử tải ảnh thật từ ba nguồn và ảnh tự chụp nếu có; ghi trường hợp thành công/thất bại, không nhận kết quả giả lập làm kết quả thực nghiệm.
-- [ ] Kiểm tra Pytest, ESLint, build và GitHub Actions; tổng hợp báo cáo/demo cùng hai thành viên.
+- [ ] Kiểm tra Pytest, ESLint, build và GitHub Actions; tổng hợp báo cáo/demo cùng hai thành viên (cục bộ Pytest/ESLint/build đã xanh, chờ CI trên PR và tổng hợp với nhóm).
 Tệp: frontend/src/components/KetQuaBeMat.tsx, frontend/src/components/CacBuocXuLy.tsx, scripts/evaluate.py, backend/tests/test_pipeline.py, reports/experiment_results.md, reports/experiment_metrics.csv, biểu đồ trong reports/.
 
 Nghiệm thu:
-- [ ] python scripts/evaluate.py xuất báo cáo từ số liệu thật; thiếu kết quả thì báo thiếu, không tự điền số.
-- [ ] python -m pytest backend/tests -q thành công; frontend lint/build và CI xanh; ảnh thực tế cho thấy API và UI kết nối được.
-- [ ] Báo cáo tách rõ kết quả phân đoạn, độ chín, hình học, chất lượng; vùng lỗi và cm chỉ ghi trong phạm vi có căn cứ.
+- [x] python scripts/evaluate.py xuất báo cáo từ số liệu thật; thiếu kết quả thì báo thiếu, không tự điền số.
+- [ ] python -m pytest backend/tests -q thành công; frontend lint/build và CI xanh; ảnh thực tế cho thấy API và UI kết nối được (đã qua pytest, lint và build cục bộ; chờ CI GitHub Actions và kiểm thử ảnh thực tế trên UI).
+- [x] Báo cáo tách rõ kết quả phân đoạn, độ chín, hình học, chất lượng; vùng lỗi và cm chỉ ghi trong phạm vi có căn cứ.
 Phụ thuộc: Hợp đồng API/UI TV-03/06 và định dạng số liệu TV-02/04/05/07/08; có thể viết test và khung báo cáo trước.
 Mốc đề xuất: mẫu báo cáo 05/12, component/test sơ bộ 12/12, tích hợp 18/12.
 Khối lượng: Trung bình–cao; các thành viên tự chịu trách nhiệm kết quả module mình, Tâm không phải làm lại toàn bộ thực nghiệm.

@@ -1,0 +1,8 @@
+﻿duong_dan,group_id,true_label,pred_label,prob_rotten,defect_ratio_pct,laplacian_std,glcm_d1_contrast
+tomato_maturity_quality/quality_grading/Original Dataset/Rotten/IMG_20230401_212257.jpg,Q0014,ROTTEN,FRESH,0.418,43.65,44.95,1.093
+tomato_maturity_quality/quality_grading/Original Dataset/Fresh/IMG_20230401_211133.jpg,Q0014,FRESH,ROTTEN,0.5594,23.38,53.57,1.409
+tomato_maturity_quality/quality_grading/Original Dataset/Rotten/IMG_20230123_025800.jpg,Q0017,ROTTEN,FRESH,0.4339,54.51,49.73,1.515
+tomato_maturity_quality/quality_grading/Original Dataset/Rotten/IMG_20230123_025931.jpg,Q0017,ROTTEN,FRESH,0.134,35.23,41.13,0.961
+tomato_maturity_quality/quality_grading/Original Dataset/Fresh/IMG_20230122_024953.jpg,Q0017,FRESH,ROTTEN,0.5271,45.37,49.57,1.395
+tomato_maturity_quality/quality_grading/Original Dataset/Rotten/IMG_20230204_003306.jpg,Q0032,ROTTEN,FRESH,0.2174,21.1,31.06,0.815
+tomato_maturity_quality/quality_grading/Original Dataset/Rotten/IMG_20230204_003251.jpg,Q0032,ROTTEN,FRESH,0.1977,24.33,40.83,0.997

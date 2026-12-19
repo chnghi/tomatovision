@@ -1,0 +1,176 @@
+{
+  "task": "TV-08 Quality Classification (Fresh vs Rotten)",
+  "dataset": "Quality Grading - Original (single-fruit filtered)",
+  "split_source": "data/splits/quality_split.csv",
+  "seed": 42,
+  "segmentation_method": "lab",
+  "max_size": 320,
+  "counts": {
+    "train": {
+      "total": 756,
+      "FRESH": 588,
+      "ROTTEN": 168
+    },
+    "val": {
+      "total": 166,
+      "FRESH": 128,
+      "ROTTEN": 38
+    },
+    "test": {
+      "total": 168,
+      "FRESH": 134,
+      "ROTTEN": 34
+    }
+  },
+  "avg_feature_extraction_ms": 22.1,
+  "avg_svm_inference_ms": 0.0364,
+  "avg_total_inference_ms": 22.13,
+  "best_per_feature_group": {
+    "color_only": {
+      "feature_group": "color_only",
+      "num_features": 18,
+      "kernel": "rbf",
+      "C": 3.0,
+      "class_weight": "none",
+      "val_metrics": {
+        "accuracy": 0.8734939759036144,
+        "macro_f1": 0.7776076555023923,
+        "precision_fresh": 0.8639455782312925,
+        "recall_fresh": 0.9921875,
+        "f1_fresh": 0.9236363636363636,
+        "precision_rotten": 0.9473684210526315,
+        "recall_rotten": 0.47368421052631576,
+        "f1_rotten": 0.631578947368421,
+        "confusion_matrix": [
+          [
+            127,
+            1
+          ],
+          [
+            20,
+            18
+          ]
+        ]
+      }
+    },
+    "color_texture": {
+      "feature_group": "color_texture",
+      "num_features": 44,
+      "kernel": "rbf",
+      "C": 3.0,
+      "class_weight": "none",
+      "val_metrics": {
+        "accuracy": 0.9397590361445783,
+        "macro_f1": 0.9075311942959001,
+        "precision_fresh": 0.9338235294117647,
+        "recall_fresh": 0.9921875,
+        "f1_fresh": 0.9621212121212122,
+        "precision_rotten": 0.9666666666666667,
+        "recall_rotten": 0.7631578947368421,
+        "f1_rotten": 0.8529411764705882,
+        "confusion_matrix": [
+          [
+            127,
+            1
+          ],
+          [
+            9,
+            29
+          ]
+        ]
+      }
+    },
+    "color_texture_defect": {
+      "feature_group": "color_texture_defect",
+      "num_features": 48,
+      "kernel": "rbf",
+      "C": 3.0,
+      "class_weight": "none",
+      "val_metrics": {
+        "accuracy": 0.9337349397590361,
+        "macro_f1": 0.8993773075439466,
+        "precision_fresh": 0.9333333333333333,
+        "recall_fresh": 0.984375,
+        "f1_fresh": 0.9581749049429658,
+        "precision_rotten": 0.9354838709677419,
+        "recall_rotten": 0.7631578947368421,
+        "f1_rotten": 0.8405797101449275,
+        "confusion_matrix": [
+          [
+            126,
+            2
+          ],
+          [
+            9,
+            29
+          ]
+        ]
+      }
+    }
+  },
+  "selected_model": {
+    "model_name": "SVM_RBF_C3.0_cw-none_color_texture",
+    "feature_group": "color_texture",
+    "num_features": 44,
+    "kernel": "rbf",
+    "C": 3.0,
+    "class_weight": "none",
+    "val_metrics": {
+      "accuracy": 0.9397590361445783,
+      "macro_f1": 0.9075311942959001,
+      "precision_fresh": 0.9338235294117647,
+      "recall_fresh": 0.9921875,
+      "f1_fresh": 0.9621212121212122,
+      "precision_rotten": 0.9666666666666667,
+      "recall_rotten": 0.7631578947368421,
+      "f1_rotten": 0.8529411764705882,
+      "confusion_matrix": [
+        [
+          127,
+          1
+        ],
+        [
+          9,
+          29
+        ]
+      ]
+    },
+    "test_metrics": {
+      "accuracy": 0.9583333333333334,
+      "macro_f1": 0.9332387170025547,
+      "precision_fresh": 0.9635036496350365,
+      "recall_fresh": 0.9850746268656716,
+      "f1_fresh": 0.974169741697417,
+      "precision_rotten": 0.9354838709677419,
+      "recall_rotten": 0.8529411764705882,
+      "f1_rotten": 0.8923076923076924,
+      "confusion_matrix": [
+        [
+          132,
+          2
+        ],
+        [
+          5,
+          29
+        ]
+      ]
+    }
+  },
+  "misclassified_test_count": 7,
+  "defects_val_summary": {
+    "FRESH": {
+      "count": 128,
+      "mean_pct": 20.96,
+      "median_pct": 16.82,
+      "p25_pct": 9.57,
+      "p75_pct": 28.77
+    },
+    "ROTTEN": {
+      "count": 38,
+      "mean_pct": 44.81,
+      "median_pct": 46.25,
+      "p25_pct": 33.02,
+      "p75_pct": 53.32
+    }
+  }
+}

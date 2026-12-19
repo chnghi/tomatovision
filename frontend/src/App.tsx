@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnhDauVao } from './components/AnhDauVao'
+import { CacBuocXuLy } from './components/CacBuocXuLy'
+import { KetQuaBeMat } from './components/KetQuaBeMat'
 import { KetQuaDoChin } from './components/KetQuaDoChin'
 import { KetQuaHinhHoc } from './components/KetQuaHinhHoc'
 import {
@@ -107,7 +109,7 @@ function App() {
               TomatoVision
             </h1>
             <p className="text-sm text-slate-600 mt-0.5">
-              Phân tích độ chín, kích thước và hình dạng cà chua
+              Phân tích độ chín, kích thước, hình dạng và chất lượng bề mặt cà chua
             </p>
           </div>
           {loiKetNoi && (
@@ -132,12 +134,18 @@ function App() {
         {ketQua && (
           <>
             <KetQuaDoChin ketQua={ketQua} />
+
             {ketQua.geometry && (
               <KetQuaHinhHoc
                 geometry={ketQua.geometry}
                 overlayUrl={ketQua.visuals.geometry}
               />
             )}
+
+            <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+              <CacBuocXuLy visuals={ketQua.visuals} />
+              {ketQua.surface && <KetQuaBeMat beMat={ketQua.surface} />}
+            </section>
           </>
         )}
       </div>

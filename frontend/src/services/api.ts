@@ -1,3 +1,6 @@
+import type { AnhTrungGian } from '../components/CacBuocXuLy'
+import type { KetQuaBeMatDuLieu } from '../components/KetQuaBeMat'
+
 export interface KetQuaHinhHocData {
   valid: boolean
   status: string
@@ -32,10 +35,9 @@ export interface KetQuaPhanTich {
   processing_time_ms: number
   key_features: Record<string, number>
   geometry?: KetQuaHinhHocData
-  visuals: {
-    original: string
-    mask: string
-    segmented: string
+  surface?: KetQuaBeMatDuLieu
+  warnings?: string[]
+  visuals: AnhTrungGian & {
     geometry?: string
   }
 }

@@ -35,5 +35,8 @@ def test_uoc_luong_3d_hinh_cau_ly_thuyet():
     assert kq["anh_3d_b64"].startswith("data:image/png;base64,")
     mesh = kq["mesh_3d"]
     assert len(mesh["verts"]) > 0 and len(mesh["faces"]) > 0
+    assert len(mesh["colors"]) == len(mesh["verts"])
     verts_np = np.array(mesh["verts"])
     assert np.all(verts_np >= -1.0001) and np.all(verts_np <= 1.0001)
+    colors_np = np.array(mesh["colors"])
+    assert np.all(colors_np >= 0) and np.all(colors_np <= 255)

@@ -52,15 +52,76 @@ def _ve_hinh_3d_base64(
     return f"data:image/png;base64,{ma}"
 
 
-def _trich_luoi_3d(grid: np.ndarray) -> dict[str, list]:
+def _gan_mau_dinh(
+    verts_raw: np.ndarray,
+    buoc: float,
+    ban_kinh: float,
+    ds_anh: list[np.ndarray],
+    masks: list[np.ndarray],
+    thong_tin_tam: list[tuple[float, float]],
+) -> list[list[int]]:
+    n_verts = len(verts_raw)
+    if n_verts == 0:
+        return []
+
+    # Màu RGB trung bình của trái làm màu dự phòng
+    mau_fg = [ds_anh[i][masks[i]][:, ::-1] for i in range(len(ds_anh)) if np.any(masks[i])]
+    if mau_fg:
+        mau_tb = np.mean(np.concatenate(mau_fg, axis=0), axis=0)
+    else:
+        mau_tb = np.array([210.0, 50.0, 35.0])
+
+    vx = (verts_raw[:, 2] - 2.0 + 0.5) * buoc - ban_kinh
+    vy = (verts_raw[:, 1] - 2.0 + 0.5) * buoc - ban_kinh
+    vz = (verts_raw[:, 0] - 2.0 + 0.5) * buoc - ban_kinh
+
+    mau_dinh = np.tile(mau_tb, (n_verts, 1))
+    do_uu_tien = np.full(n_verts, -1e9, dtype=np.float32)
+
+    so_goc = len(ds_anh)
+    for k in range(so_goc):
+        theta = 2.0 * np.pi * k / float(so_goc)
+        u = vx * np.cos(theta) + vz * np.sin(theta)
+        v = vy
+        z_cam = -vx * np.sin(theta) + vz * np.cos(theta)
+
+        cx, cy = thong_tin_tam[k]
+        m = masks[k]
+        cao_m, rong_m = m.shape
+        col = np.rint(cx + u).astype(np.int32)
+        row = np.rint(cy + v).astype(np.int32)
+
+        hop_le = (col >= 0) & (col < rong_m) & (row >= 0) & (row < cao_m)
+        trong = np.zeros(n_verts, dtype=bool)
+        trong[hop_le] = m[row[hop_le], col[hop_le]]
+
+        cap_nhat = trong & (z_cam > do_uu_tien)
+        if np.any(cap_nhat):
+            bgr = ds_anh[k][row[cap_nhat], col[cap_nhat]]
+            mau_dinh[cap_nhat] = bgr[:, ::-1]
+            do_uu_tien[cap_nhat] = z_cam[cap_nhat]
+
+    return np.clip(np.rint(mau_dinh), 0, 255).astype(int).tolist()
+
+
+def _trich_luoi_3d(
+    grid: np.ndarray,
+    buoc: float,
+    ban_kinh: float,
+    ds_anh: list[np.ndarray],
+    masks: list[np.ndarray],
+    thong_tin_tam: list[tuple[float, float]],
+) -> dict[str, list]:
     if not np.any(grid):
-        return {"verts": [], "faces": []}
+        return {"verts": [], "faces": [], "colors": []}
 
     pad = np.pad(grid.astype(np.float32), 2, mode="constant", constant_values=0.0)
     lam_muot = gaussian_filter(pad, sigma=1.0)
     verts, faces, _, _ = marching_cubes(lam_muot, level=0.5, step_size=1)
     if len(faces) > 6000:
         verts, faces, _, _ = marching_cubes(lam_muot, level=0.5, step_size=2)
+
+    colors = _gan_mau_dinh(verts, buoc, ban_kinh, ds_anh, masks, thong_tin_tam)
 
     # Chuyển trục (z, y, x) -> (x, y_up, z) và chuẩn hóa vào [-1, 1]
     dinh = np.stack([verts[:, 2], -verts[:, 1], verts[:, 0]], axis=1)
@@ -72,6 +133,7 @@ def _trich_luoi_3d(grid: np.ndarray) -> dict[str, list]:
     return {
         "verts": np.round(dinh, 4).tolist(),
         "faces": faces.astype(int).tolist(),
+        "colors": colors,
     }
 
 
@@ -144,7 +206,7 @@ def uoc_luong_3d_tu_nhieu_goc(
         khoi_luong_g = round(the_tich_cm3 * rho, 2)
 
     anh_3d_b64 = _ve_hinh_3d_base64(grid, buoc, the_tich_cm3, khoi_luong_g)
-    mesh_3d = _trich_luoi_3d(grid)
+    mesh_3d = _trich_luoi_3d(grid, buoc, ban_kinh, ds_anh, masks, thong_tin_tam)
 
     return {
         "so_goc": so_goc,

@@ -14,6 +14,7 @@ from backend.vision.deep_quality import (
     DEFAULT_DEEP_QUALITY_PATH,
     du_doan_chat_luong_deep,
     nap_mo_hinh_chat_luong_deep,
+    tao_gradcam_chat_luong,
 )
 from backend.vision.deep_seg import phan_doan_deep
 from backend.vision.defects import phat_hien_khuyet_tat
@@ -178,11 +179,14 @@ def phan_tich_toan_dien(
     tg_kt = (perf_counter() - t3) * 1000.0
 
     t4 = perf_counter()
+    anh_gradcam_b64: str | None = None
     if mode == "deep" and (
         "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
     ):
-        kq_cl = du_doan_chat_luong_deep(
-            anh, mask, model_bundle=cac_mh.get("deep_quality")
+        goi_deep = cac_mh.get("deep_quality")
+        kq_cl = du_doan_chat_luong_deep(anh, mask, model_bundle=goi_deep)
+        anh_gradcam_b64 = ma_hoa_png_base64(
+            tao_gradcam_chat_luong(anh, mask, model_bundle=goi_deep)
         )
     else:
         kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
@@ -217,6 +221,7 @@ def phan_tich_toan_dien(
         "mode": mode,
         "nguon_hieu_chuan": nguon_hieu_chuan,
         "px_cm": px_cm,
+        "anh_gradcam_b64": anh_gradcam_b64,
         "do_chin": kq_chin,
         "chat_luong": kq_cl,
         "hinh_hoc": kq_hinh,

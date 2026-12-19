@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 interface KetQuaDayDu {
   nguon_hieu_chuan?: string | null
   px_cm?: number | null
+  anh_gradcam_b64?: string | null
   do_chin: {
     nhan: string
     do_tin_cay: number
@@ -57,6 +58,7 @@ interface KetQua3D {
   mesh_3d?: {
     verts: number[][]
     faces: number[][]
+    colors?: number[][]
   }
   tong_ms: number
 }
@@ -112,7 +114,7 @@ function tenNguonHieuChuan(nguon?: string | null): string | null {
 function TrinhXem3D({
   mesh,
 }: {
-  mesh: { verts: number[][]; faces: number[][] }
+  mesh: { verts: number[][]; faces: number[][]; colors?: number[][] }
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [goc, setGoc] = useState({ yaw: 0.6, pitch: 0.35 })
@@ -219,17 +221,31 @@ function TrinhXem3D({
       mat.push({ idx: f, z: (a[2] + b[2] + c[2]) / 3, diff, spec })
     }
 
+    const coMauDinh = Boolean(
+      mesh.colors && mesh.colors.length === mesh.verts.length
+    )
     mat.sort((m1, m2) => m1.z - m2.z)
     for (const m of mat) {
       const [i0, i1, i2] = m.idx
       const p0 = p2d[i0]
       const p1 = p2d[i1]
       const p2 = p2d[i2]
+      let rBase = 218
+      let gBase = 42
+      let bBase = 30
+      if (coMauDinh && mesh.colors) {
+        const c0 = mesh.colors[i0]
+        const c1 = mesh.colors[i1]
+        const c2 = mesh.colors[i2]
+        rBase = (c0[0] + c1[0] + c2[0]) / 3
+        gBase = (c0[1] + c1[1] + c2[1]) / 3
+        bBase = (c0[2] + c1[2] + c2[2]) / 3
+      }
       const cuongDo = 0.25 + 0.72 * m.diff
       const bong = 95 * m.spec
-      const r = Math.min(255, Math.round(218 * cuongDo + bong))
-      const g = Math.min(255, Math.round(42 * cuongDo + bong))
-      const b = Math.min(255, Math.round(30 * cuongDo + bong))
+      const r = Math.min(255, Math.round(rBase * cuongDo + bong))
+      const g = Math.min(255, Math.round(gBase * cuongDo + bong))
+      const b = Math.min(255, Math.round(bBase * cuongDo + bong))
       ctx.fillStyle = `rgb(${r},${g},${b})`
       ctx.strokeStyle = khungLuoi ? 'rgba(15, 23, 42, 0.35)' : `rgb(${r},${g},${b})`
       ctx.lineWidth = khungLuoi ? 0.6 : 1
@@ -686,12 +702,25 @@ function App() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div
+                  className={`grid grid-cols-1 sm:grid-cols-2 ${
+                    kq.anh_gradcam_b64 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
+                  } gap-4`}
+                >
                   {[
                     { tieuDe: 'Ảnh gốc', src: kq.anh_trung_gian.anh_goc, nen: 'bg-slate-100' },
                     { tieuDe: 'Mặt nạ phân vùng', src: kq.anh_trung_gian.mask, nen: 'bg-slate-900' },
                     { tieuDe: 'Ảnh tách nền', src: kq.anh_trung_gian.tach_nen, nen: 'bg-slate-900' },
                     { tieuDe: 'Vùng nghi ngờ khuyết tật', src: kq.anh_trung_gian.overlay_khuyet_tat, nen: 'bg-slate-100' },
+                    ...(kq.anh_gradcam_b64
+                      ? [
+                          {
+                            tieuDe: 'Vùng AI chú ý (Grad-CAM)',
+                            src: kq.anh_gradcam_b64,
+                            nen: 'bg-slate-100',
+                          },
+                        ]
+                      : []),
                   ].map((item) => (
                     <div key={item.tieuDe} className="space-y-1.5 text-center">
                       <p className="text-xs font-medium text-slate-700">{item.tieuDe}</p>

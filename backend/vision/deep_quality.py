@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from torchvision import models, transforms
 
 DEFAULT_DEEP_QUALITY_PATH = (
@@ -109,3 +110,63 @@ def du_doan_chat_luong_deep(
         "xac_suat": {k: round(v, 4) for k, v in xac_suat.items()},
         "ly_do": ly_do,
     }
+
+
+def tao_gradcam_chat_luong(
+    img: np.ndarray,
+    mask: np.ndarray,
+    model_bundle: dict[str, Any] | None = None,
+) -> np.ndarray:
+    if int(np.count_nonzero(mask)) < 25:
+        return img.copy()
+
+    goi = (
+        model_bundle
+        if model_bundle is not None
+        else nap_mo_hinh_chat_luong_deep(DEFAULT_DEEP_QUALITY_PATH)
+    )
+    net = goi["net"]
+    thiet_bi = goi["device"]
+
+    anh_tach = cv2.bitwise_and(img, img, mask=mask)
+    rgb = cv2.cvtColor(anh_tach, cv2.COLOR_BGR2RGB)
+    x = _CHUAN_HOA(rgb).unsqueeze(0).to(thiet_bi)
+
+    act_store: list[torch.Tensor] = []
+
+    def _hook(_mod, _inp, out):
+        out.retain_grad()
+        act_store.append(out)
+
+    handle = net.features[-1].register_forward_hook(_hook)
+    try:
+        net.zero_grad(set_to_none=True)
+        logits = net(x)
+        idx_max = int(logits.argmax(dim=1).item())
+        logits[0, idx_max].backward()
+
+        act = act_store[0]
+        grad = act.grad
+        if grad is None:
+            return img.copy()
+
+        trong_so = grad.mean(dim=(2, 3), keepdim=True)
+        cam = F.relu((trong_so * act).sum(dim=1, keepdim=True))
+        cam_np = cam.squeeze().detach().cpu().numpy()
+    finally:
+        handle.remove()
+        net.zero_grad(set_to_none=True)
+
+    cao, rong = img.shape[:2]
+    cam_rs = cv2.resize(cam_np, (rong, cao), interpolation=cv2.INTER_LINEAR)
+    cam_rs[mask == 0] = 0.0
+    max_v = float(cam_rs.max())
+    if max_v > 1e-8:
+        cam_rs = cam_rs / max_v
+
+    jet = cv2.applyColorMap(np.uint8(255 * cam_rs), cv2.COLORMAP_JET)
+    chong = cv2.addWeighted(img, 0.55, jet, 0.45, 0)
+    kq = img.copy()
+    fg = mask > 0
+    kq[fg] = chong[fg]
+    return kq

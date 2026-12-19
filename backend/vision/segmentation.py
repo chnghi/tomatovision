@@ -51,7 +51,6 @@ def tinh_chroma(img):
 
     a =lab[:, :, 1].astype(np.float32) - 128
     b =lab[:, :, 2].astype(np.float32) - 128
-
     c =np.sqrt(a**2 + b**2)
 
     return np.clip(np.round(c), 0, 255).astype(np.uint8)

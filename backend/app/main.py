@@ -1,96 +1,101 @@
 from __future__ import annotations
 
-import base64
-from functools import lru_cache
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from backend.vision.ripeness import DEFAULT_MODEL_PATH, RipenessPredictor
+from backend.vision.pipeline import nap_cac_mo_hinh, phan_tich_toan_dien
+from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH
+from backend.vision.ripeness import DEFAULT_MODEL_PATH
 
-app = FastAPI(title="TomatoVision API", version="0.2.0")
-
-
-@lru_cache(maxsize=1)
-def get_predictor() -> RipenessPredictor:
-    if not DEFAULT_MODEL_PATH.exists():
-        raise RuntimeError(f"Model file not found: {DEFAULT_MODEL_PATH}")
-    return RipenessPredictor(DEFAULT_MODEL_PATH)
+_MODELS: dict[str, Any] = {}
 
 
-def _encode_png_data_url(anh: np.ndarray) -> str:
-    ok, bo_dem = cv2.imencode(".png", anh)
-    if not ok:
-        raise ValueError("Failed to encode image")
-    ma_b64 = base64.b64encode(bo_dem.tobytes()).decode("ascii")
-    return f"data:image/png;base64,{ma_b64}"
+def _lay_models() -> dict[str, Any]:
+    if not _MODELS:
+        _MODELS.update(nap_cac_mo_hinh())
+    return _MODELS
 
 
-@app.get("/")
-def trang_chu():
-    return {"message": "TomatoVision API"}
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if DEFAULT_MODEL_PATH.exists() and DEFAULT_QUALITY_MODEL_PATH.exists():
+        _lay_models()
+    yield
+
+
+app = FastAPI(title="TomatoVision API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/api/v1/health")
 def kiem_tra():
-    return {"status": "ok", "model_ready": DEFAULT_MODEL_PATH.exists()}
+    return {
+        "status": "ok",
+        "model_ready": DEFAULT_MODEL_PATH.exists()
+        and DEFAULT_QUALITY_MODEL_PATH.exists(),
+    }
 
 
 @app.post("/api/v1/analyze")
 async def analyze_tomato(
     file: UploadFile = File(...),
+    px_cm: float | None = Form(None),
     single_crop: bool = Form(True),
 ):
+    _ = single_crop
     du_lieu = await file.read()
     if not du_lieu:
-        raise HTTPException(status_code=400, detail="Empty file uploaded")
+        raise HTTPException(status_code=400, detail="Tệp tải lên rỗng")
 
     mang = np.frombuffer(du_lieu, dtype=np.uint8)
     anh = cv2.imdecode(mang, cv2.IMREAD_COLOR)
     if anh is None:
-        raise HTTPException(status_code=400, detail="Invalid or corrupted image file")
+        raise HTTPException(status_code=400, detail="Không thể đọc ảnh")
 
-    bo_du_doan = get_predictor()
-    ket_qua = bo_du_doan.predict_image(
-        anh, single_crop=single_crop, return_visuals=True
-    )
-    if not ket_qua:
-        raise HTTPException(status_code=422, detail="No regions could be analyzed")
+    if px_cm is not None and px_cm <= 0:
+        raise HTTPException(status_code=400, detail="Giá trị px/cm phải lớn hơn 0")
 
-    kq_chinh = ket_qua[0]
-    ds_dac_trung_chinh = [
-        "red_ratio",
-        "green_ratio",
-        "yellow_orange_ratio",
-        "lab_a_mean",
-        "hsv_h_circular_mean_deg",
-        "circularity",
-        "solidity",
-        "area_ratio",
-    ]
-    dac_trung_chinh = {
-        k: round(float(kq_chinh["features"][k]), 4)
-        for k in ds_dac_trung_chinh
-        if k in kq_chinh["features"]
-    }
+    try:
+        cac_mh = _lay_models()
+    except FileNotFoundError as loi:
+        raise HTTPException(status_code=503, detail=str(loi)) from loi
+
+    kq = phan_tich_toan_dien(anh, px_cm=px_cm, models=cac_mh)
+    do_chin = kq["do_chin"]
+    anh_tg = kq["anh_trung_gian"]
 
     return {
-        "model_name": bo_du_doan.model_name,
-        "label": kq_chinh["label"],
-        "raw_label": kq_chinh["raw_label"],
-        "confidence": round(float(kq_chinh["confidence"]), 4),
-        "is_uncertain": bool(kq_chinh["is_uncertain"]),
-        "uncertainty_reason": kq_chinh["uncertainty_reason"],
-        "probabilities": {
-            k: round(float(v), 4) for k, v in kq_chinh["probabilities"].items()
-        },
-        "processing_time_ms": round(float(kq_chinh["processing_time_ms"]), 2),
-        "key_features": dac_trung_chinh,
-        "num_regions": len(ket_qua),
+        **kq,
+        "label": do_chin["nhan"],
+        "confidence": do_chin["do_tin_cay"],
+        "processing_time_ms": kq["tong_ms"],
         "visuals": {
-            "original": _encode_png_data_url(kq_chinh["crop"]),
-            "mask": _encode_png_data_url(kq_chinh["mask"]),
-            "segmented": _encode_png_data_url(kq_chinh["segmented"]),
+            "original": anh_tg["anh_goc"],
+            "mask": anh_tg["mask"],
+            "segmented": anh_tg["tach_nen"],
+            "defect_overlay": anh_tg["overlay_khuyet_tat"],
         },
     }
+
+
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend/dist"
+if _FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIST), html=True), name="frontend")
+else:
+    @app.get("/")
+    def trang_chu():
+        return {"message": "TomatoVision API"}

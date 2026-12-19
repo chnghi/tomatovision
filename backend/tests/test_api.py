@@ -12,7 +12,11 @@ client = TestClient(app)
 def test_trang_chu():
     res = client.get("/")
     assert res.status_code == 200
-    assert res.json()["message"] == "TomatoVision API"
+    ctype = res.headers.get("content-type", "")
+    if "application/json" in ctype:
+        assert res.json()["message"] == "TomatoVision API"
+    else:
+        assert "TomatoVision" in res.text
 
 
 def test_kiem_tra():

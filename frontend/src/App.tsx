@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 interface KetQuaDayDu {
+  nguon_hieu_chuan?: string | null
+  px_cm?: number | null
   do_chin: {
     nhan: string
     do_tin_cay: number
@@ -36,13 +38,27 @@ interface KetQuaDayDu {
     ty_le_pct: number
   }
   tong_ms: number
-  thoi_gian_ms: Record<string, number>
   anh_trung_gian: {
     anh_goc: string
     mask: string
     tach_nen: string
     overlay_khuyet_tat: string
   }
+}
+
+interface KetQua3D {
+  so_goc: number
+  the_tich_px3: number
+  the_tich_cm3: number | null
+  khoi_luong_g: number | null
+  px_cm: number | null
+  nguon_hieu_chuan: string | null
+  anh_3d_b64: string
+  mesh_3d?: {
+    verts: number[][]
+    faces: number[][]
+  }
+  tong_ms: number
 }
 
 const NHAN_DO_CHIN: Record<string, { ten: string; mau: string; thanh: string }> = {
@@ -87,15 +103,171 @@ function pt(val: number): string {
   return `${Math.max(0, Math.min(100, val * 100)).toFixed(1).replace('.', ',')}%`
 }
 
+function tenNguonHieuChuan(nguon?: string | null): string | null {
+  if (nguon === 'aruco') return 'Tự động (ArUco)'
+  if (nguon === 'thu_cong') return 'Thủ công'
+  return null
+}
+
+function TrinhXem3D({
+  mesh,
+}: {
+  mesh: { verts: number[][]; faces: number[][] }
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [goc, setGoc] = useState({ yaw: 0.6, pitch: 0.35 })
+  const [zoom, setZoom] = useState(1.0)
+  const keoRef = useRef<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || mesh.verts.length === 0 || mesh.faces.length === 0) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    const w = canvas.width
+    const h = canvas.height
+    ctx.clearRect(0, 0, w, h)
+    ctx.fillStyle = '#f8fafc'
+    ctx.fillRect(0, 0, w, h)
+
+    const cy = Math.cos(goc.yaw)
+    const sy = Math.sin(goc.yaw)
+    const cp = Math.cos(goc.pitch)
+    const sp = Math.sin(goc.pitch)
+    const scale = Math.min(w, h) * 0.36 * zoom
+
+    const p2d: [number, number, number][] = mesh.verts.map(([x, y, z]) => {
+      const x1 = x * cy + z * sy
+      const z1 = -x * sy + z * cy
+      const y2 = y * cp - z1 * sp
+      const z2 = y * sp + z1 * cp
+      const persp = 3.2 / (3.2 - z2 * 0.65)
+      return [w / 2 + x1 * scale * persp, h / 2 - y2 * scale * persp, z2]
+    })
+
+    const mat: { idx: number[]; z: number; sang: number }[] = []
+    for (let i = 0; i < mesh.faces.length; i++) {
+      const f = mesh.faces[i]
+      const a = p2d[f[0]]
+      const b = p2d[f[1]]
+      const c = p2d[f[2]]
+      const ux = b[0] - a[0]
+      const uy = b[1] - a[1]
+      const uz = b[2] - a[2]
+      const vx = c[0] - a[0]
+      const vy = c[1] - a[1]
+      const vz = c[2] - a[2]
+      const nx = uy * vz - uz * vy
+      const ny = uz * vx - ux * vz
+      const nz = ux * vy - uy * vx
+      if (nz <= 0) continue
+      const len = Math.hypot(nx, ny, nz) || 1
+      const sang = Math.max(0.22, (nx * 0.35 - ny * 0.55 + nz * 0.75) / len)
+      mat.push({ idx: f, z: (a[2] + b[2] + c[2]) / 3, sang })
+    }
+
+    mat.sort((m1, m2) => m1.z - m2.z)
+    for (const m of mat) {
+      const [i0, i1, i2] = m.idx
+      const p0 = p2d[i0]
+      const p1 = p2d[i1]
+      const p2 = p2d[i2]
+      const r = Math.min(255, Math.round(225 * m.sang + 25))
+      const g = Math.min(255, Math.round(55 * m.sang + 10))
+      const b = Math.min(255, Math.round(35 * m.sang + 8))
+      ctx.fillStyle = `rgb(${r},${g},${b})`
+      ctx.strokeStyle = `rgb(${r},${g},${b})`
+      ctx.beginPath()
+      ctx.moveTo(p0[0], p0[1])
+      ctx.lineTo(p1[0], p1[1])
+      ctx.lineTo(p2[0], p2[1])
+      ctx.closePath()
+      ctx.fill()
+      ctx.stroke()
+    }
+  }, [mesh, goc, zoom])
+
+  return (
+    <div className="space-y-2">
+      <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+        <canvas
+          ref={canvasRef}
+          width={380}
+          height={320}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            keoRef.current = { x: e.clientX, y: e.clientY }
+          }}
+          onPointerMove={(e) => {
+            if (!keoRef.current) return
+            const dx = e.clientX - keoRef.current.x
+            const dy = e.clientY - keoRef.current.y
+            keoRef.current = { x: e.clientX, y: e.clientY }
+            setGoc((g) => ({
+              yaw: g.yaw + dx * 0.012,
+              pitch: Math.max(-1.45, Math.min(1.45, g.pitch + dy * 0.012)),
+            }))
+          }}
+          onPointerUp={() => {
+            keoRef.current = null
+          }}
+          onWheel={(e) => {
+            e.preventDefault()
+            setZoom((z) => Math.max(0.5, Math.min(2.5, z - e.deltaY * 0.001)))
+          }}
+          className="w-full h-72 touch-none cursor-grab active:cursor-grabbing block"
+        />
+      </div>
+      <div className="flex items-center justify-between text-xs text-slate-600">
+        <span>Kéo hoặc vuốt để xoay 360°</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.2).toFixed(2)))}
+            className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(2)))}
+            className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setGoc({ yaw: 0.6, pitch: 0.35 })
+              setZoom(1.0)
+            }}
+            className="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100"
+          >
+            Đặt lại
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function App() {
+  const [tab, setTab] = useState<'don' | '3d'>('don')
   const [loiKetNoi, setLoiKetNoi] = useState(false)
   const [tepAnh, setTepAnh] = useState<File | null>(null)
   const [pxCm, setPxCm] = useState('')
+  const [arucoCm, setArucoCm] = useState('5.0')
   const [cheDo, setCheDo] = useState<'classic' | 'deep'>('classic')
   const [keoTha, setKeoTha] = useState(false)
   const [dangXuLy, setDangXuLy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
   const [kq, setKq] = useState<KetQuaDayDu | null>(null)
+
+  const [dsTep3D, setDsTep3D] = useState<File[]>([])
+  const [dangXuLy3D, setDangXuLy3D] = useState(false)
+  const [loi3D, setLoi3D] = useState<string | null>(null)
+  const [kq3D, setKq3D] = useState<KetQua3D | null>(null)
 
   const anhXemTruoc = useMemo(
     () => (tepAnh ? URL.createObjectURL(tepAnh) : null),
@@ -129,6 +301,14 @@ function App() {
     setLoi(null)
   }
 
+  function themTep3D(files: FileList | null, thayThe: boolean) {
+    if (!files || files.length === 0) return
+    const moi = Array.from(files)
+    setDsTep3D((cu) => (thayThe ? moi : [...cu, ...moi]).slice(0, 4))
+    setKq3D(null)
+    setLoi3D(null)
+  }
+
   async function phanTich(e: React.FormEvent) {
     e.preventDefault()
     if (!tepAnh) {
@@ -148,6 +328,9 @@ function App() {
       form.append('mode', cheDo)
       if (pxCm.trim() !== '') {
         form.append('px_cm', pxCm.trim())
+      }
+      if (arucoCm.trim() !== '') {
+        form.append('kich_thuoc_aruco_cm', arucoCm.trim())
       }
       const res = await fetch('/api/v1/analyze', { method: 'POST', body: form })
       if (!res.ok) {
@@ -171,284 +354,538 @@ function App() {
     }
   }
 
+  async function phanTich3D(e: React.FormEvent) {
+    e.preventDefault()
+    if (dsTep3D.length < 2 || dsTep3D.length > 4) {
+      setLoi3D('Vui lòng chọn hoặc chụp từ 2 đến 4 ảnh ở các góc khác nhau.')
+      return
+    }
+    setDangXuLy3D(true)
+    setLoi3D(null)
+    try {
+      const form = new FormData()
+      dsTep3D.forEach((f) => form.append('files', f))
+      form.append('mode', cheDo)
+      if (pxCm.trim() !== '') {
+        form.append('px_cm', pxCm.trim())
+      }
+      if (arucoCm.trim() !== '') {
+        form.append('kich_thuoc_aruco_cm', arucoCm.trim())
+      }
+      const res = await fetch('/api/v1/analyze-3d', { method: 'POST', body: form })
+      if (!res.ok) {
+        setKq3D(null)
+        setLoi3D('Không thể ước lượng 3D từ các ảnh này. Vui lòng thử lại.')
+        return
+      }
+      const data: KetQua3D = await res.json()
+      setLoiKetNoi(false)
+      setKq3D(data)
+    } catch {
+      setLoiKetNoi(true)
+      setKq3D(null)
+      setLoi3D('Không thể kết nối hệ thống.')
+    } finally {
+      setDangXuLy3D(false)
+    }
+  }
+
   const ttChin = kq ? NHAN_DO_CHIN[kq.do_chin.nhan] || NHAN_DO_CHIN.UNCERTAIN : null
   const ttCl = kq ? NHAN_CHAT_LUONG[kq.chat_luong.nhan] || NHAN_CHAT_LUONG.UNCERTAIN : null
+  const nguonDon = tenNguonHieuChuan(kq?.nguon_hieu_chuan)
+  const nguon3D = tenNguonHieuChuan(kq3D?.nguon_hieu_chuan)
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 py-6 px-4">
       <div className="max-w-5xl mx-auto space-y-5">
-        <header className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <header className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-red-600">
               TomatoVision
             </h1>
             <p className="text-sm text-slate-600">
-              Đánh giá độ chín, chất lượng, hình học và khuyết tật trái cà chua
+              Đánh giá độ chín, chất lượng, hình học và ước lượng 3D trái cà chua
             </p>
           </div>
-          {loiKetNoi && (
-            <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
-              Không thể kết nối hệ thống.
-            </p>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => setTab('don')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                  tab === 'don'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Phân tích 1 ảnh
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab('3d')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                  tab === '3d'
+                    ? 'bg-red-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Ước lượng 3D
+              </button>
+            </div>
+            {loiKetNoi && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+                Không thể kết nối hệ thống.
+              </p>
+            )}
+          </div>
         </header>
 
-        <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-          <form onSubmit={phanTich} className="space-y-4">
-            <div
-              onDragOver={(e) => {
-                e.preventDefault()
-                setKeoTha(true)
-              }}
-              onDragLeave={() => setKeoTha(false)}
-              onDrop={(e) => {
-                e.preventDefault()
-                setKeoTha(false)
-                datTep(e.dataTransfer.files?.[0] || null)
-              }}
-              className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
-                keoTha ? 'border-red-500 bg-red-50' : 'border-slate-300 bg-slate-50'
-              }`}
-            >
-              <p className="text-sm text-slate-700 mb-3">
-                Kéo thả ảnh vào đây, chọn tệp hoặc chụp ảnh một trái cà chua (JPG, PNG, WEBP)
+        {tab === 'don' && (
+          <>
+            <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+              <form onSubmit={phanTich} className="space-y-4">
+                <div
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setKeoTha(true)
+                  }}
+                  onDragLeave={() => setKeoTha(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setKeoTha(false)
+                    datTep(e.dataTransfer.files?.[0] || null)
+                  }}
+                  className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
+                    keoTha ? 'border-red-500 bg-red-50' : 'border-slate-300 bg-slate-50'
+                  }`}
+                >
+                  <p className="text-sm text-slate-700 mb-3">
+                    Kéo thả ảnh vào đây, chọn tệp hoặc chụp ảnh một trái cà chua (JPG, PNG, WEBP)
+                  </p>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <label className="w-full sm:w-auto inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-700 font-medium text-sm px-4 py-2 rounded-lg border border-red-200 cursor-pointer">
+                      {tepAnh ? 'Chọn lại ảnh' : 'Chọn ảnh'}
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        onChange={(e) => {
+                          datTep(e.target.files?.[0] || null)
+                          e.target.value = ''
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    <label className="w-full sm:w-auto inline-flex items-center justify-center bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-4 py-2 rounded-lg cursor-pointer">
+                      Chụp ảnh thực tế
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => {
+                          datTep(e.target.files?.[0] || null)
+                          e.target.value = ''
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                  {tepAnh && (
+                    <p className="text-xs text-slate-600 mt-2 truncate">{tepAnh.name}</p>
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full sm:w-auto">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Hiệu chuẩn px/cm (tùy chọn)
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="Tự động nếu có ArUco"
+                        value={pxCm}
+                        onChange={(e) => setPxCm(e.target.value)}
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        Cạnh thẻ ArUco (cm)
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.1"
+                        value={arucoCm}
+                        onChange={(e) => setArucoCm(e.target.value)}
+                        className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setCheDo('classic')}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                          cheDo === 'classic'
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Cơ bản
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCheDo('deep')}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                          cheDo === 'deep'
+                            ? 'bg-red-600 text-white shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Nâng cao
+                      </button>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!tepAnh || dangXuLy}
+                      className="bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-sm px-6 py-2.5 rounded-lg"
+                    >
+                      {dangXuLy ? 'Đang phân tích...' : 'Phân tích'}
+                    </button>
+                  </div>
+                </div>
+
+                {anhXemTruoc && !kq && (
+                  <img
+                    src={anhXemTruoc}
+                    alt="Ảnh xem trước"
+                    className="w-40 h-40 object-contain bg-slate-100 rounded-lg border border-slate-200"
+                  />
+                )}
+
+                {loi && (
+                  <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    {loi}
+                  </p>
+                )}
+              </form>
+            </section>
+
+            {kq && ttChin && ttCl && (
+              <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 pb-5">
+                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+                    <p className="text-xs font-medium text-slate-500">Độ chín</p>
+                    <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttChin.mau}`}>
+                      {ttChin.ten}
+                    </span>
+                    <p className="text-sm text-slate-700">
+                      Độ tin cậy: <strong>{pt(kq.do_chin.do_tin_cay)}</strong>
+                    </p>
+                    {kq.do_chin.ly_do && (
+                      <p className="text-xs text-amber-700">{kq.do_chin.ly_do}</p>
+                    )}
+                  </div>
+
+                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+                    <p className="text-xs font-medium text-slate-500">Chất lượng bề mặt</p>
+                    <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttCl.mau}`}>
+                      {ttCl.ten}
+                    </span>
+                    <p className="text-sm text-slate-700">
+                      Độ tin cậy: <strong>{pt(kq.chat_luong.do_tin_cay)}</strong>
+                    </p>
+                    {kq.chat_luong.ly_do && (
+                      <p className="text-xs text-amber-700">{kq.chat_luong.ly_do}</p>
+                    )}
+                  </div>
+
+                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+                    <p className="text-xs font-medium text-slate-500">Khuyết tật & Thời gian</p>
+                    <p className="text-sm text-slate-800">
+                      Vùng nghi ngờ: <strong>{kq.khuyet_tat.so_vung}</strong> ({kq.khuyet_tat.ty_le_pct}%)
+                    </p>
+                    <p className="text-sm text-slate-800">
+                      Hình dáng: <strong>{kq.hinh_hoc.mo_ta_hinh_dang}</strong>
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      Tổng thời gian: <strong>{kq.tong_ms.toFixed(1)} ms</strong>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    { tieuDe: 'Ảnh gốc', src: kq.anh_trung_gian.anh_goc, nen: 'bg-slate-100' },
+                    { tieuDe: 'Mặt nạ phân vùng', src: kq.anh_trung_gian.mask, nen: 'bg-slate-900' },
+                    { tieuDe: 'Ảnh tách nền', src: kq.anh_trung_gian.tach_nen, nen: 'bg-slate-900' },
+                    { tieuDe: 'Vùng nghi ngờ khuyết tật', src: kq.anh_trung_gian.overlay_khuyet_tat, nen: 'bg-slate-100' },
+                  ].map((item) => (
+                    <div key={item.tieuDe} className="space-y-1.5 text-center">
+                      <p className="text-xs font-medium text-slate-700">{item.tieuDe}</p>
+                      <div className={`w-full h-44 ${item.nen} rounded-lg border border-slate-200 flex items-center justify-center p-1.5`}>
+                        <img
+                          src={item.src}
+                          alt={item.tieuDe}
+                          className="max-w-full max-h-full object-contain"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
+                    <h3 className="text-sm font-semibold text-slate-800">Xác suất độ chín</h3>
+                    <div className="space-y-2.5">
+                      {(['UNRIPE', 'SEMI_RIPE', 'RIPE'] as const).map((ma) => {
+                        const tt = NHAN_DO_CHIN[ma]
+                        const val = kq.do_chin.xac_suat[ma] ?? 0
+                        return (
+                          <div key={ma} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span>{tt.ten}</span>
+                              <span className="font-medium">{pt(val)}</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${tt.thanh}`}
+                                style={{ width: `${Math.max(0, Math.min(100, val * 100))}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="text-sm font-semibold text-slate-800">Kích thước & Hình dạng</h3>
+                      {nguonDon && (
+                        <span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">
+                          Hiệu chuẩn: {nguonDon}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Diện tích</span>
+                        <span className="font-mono">
+                          {kq.hinh_hoc.dien_tich_px2} px²
+                          {kq.hinh_hoc.dien_tich_cm2 !== undefined ? ` (${kq.hinh_hoc.dien_tich_cm2} cm²)` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Chu vi</span>
+                        <span className="font-mono">
+                          {kq.hinh_hoc.chu_vi_px} px
+                          {kq.hinh_hoc.chu_vi_cm !== undefined ? ` (${kq.hinh_hoc.chu_vi_cm} cm)` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Đường kính</span>
+                        <span className="font-mono">
+                          {kq.hinh_hoc.duong_kinh_px} px
+                          {kq.hinh_hoc.duong_kinh_cm !== undefined ? ` (${kq.hinh_hoc.duong_kinh_cm} cm)` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Trục lớn / nhỏ</span>
+                        <span className="font-mono">
+                          {kq.hinh_hoc.truc_lon_px} / {kq.hinh_hoc.truc_nho_px} px
+                          {kq.hinh_hoc.truc_lon_cm !== undefined ? ` (${kq.hinh_hoc.truc_lon_cm}/${kq.hinh_hoc.truc_nho_cm} cm)` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Độ tròn</span>
+                        <span className="font-mono">{kq.hinh_hoc.do_tron}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Độ lệch tâm</span>
+                        <span className="font-mono">{kq.hinh_hoc.do_lech_tam}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Độ lồi</span>
+                        <span className="font-mono">{kq.hinh_hoc.do_loi}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-600">Tỷ lệ trục</span>
+                        <span className="font-mono">{kq.hinh_hoc.ty_le_truc}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+          </>
+        )}
+
+        {tab === '3d' && (
+          <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                Ước lượng thể tích & khối lượng 3D đa góc
+              </h2>
+              <p className="text-sm text-slate-600">
+                Chọn hoặc chụp 2 đến 4 ảnh xoay đều quanh trái cà chua. Đặt thẻ ArUco cạnh trái ở góc đầu tiên để tự động quy đổi sang cm³ và gam.
               </p>
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                <label className="w-full sm:w-auto inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-700 font-medium text-sm px-4 py-2 rounded-lg border border-red-200 cursor-pointer">
-                  {tepAnh ? 'Chọn lại ảnh' : 'Chọn ảnh'}
+            </div>
+
+            <form onSubmit={phanTich3D} className="space-y-4">
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <label className="inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-700 font-medium text-sm px-4 py-2 rounded-lg border border-red-200 cursor-pointer">
+                  Chọn 2–4 ảnh góc
                   <input
                     type="file"
+                    multiple
                     accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                     onChange={(e) => {
-                      datTep(e.target.files?.[0] || null)
+                      themTep3D(e.target.files, true)
                       e.target.value = ''
                     }}
                     className="sr-only"
                   />
                 </label>
-                <label className="w-full sm:w-auto inline-flex items-center justify-center bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-4 py-2 rounded-lg cursor-pointer">
-                  Chụp ảnh thực tế
+                <label className="inline-flex items-center justify-center bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-4 py-2 rounded-lg cursor-pointer">
+                  Chụp thêm góc ({dsTep3D.length}/4)
                   <input
                     type="file"
                     accept="image/*"
                     capture="environment"
                     onChange={(e) => {
-                      datTep(e.target.files?.[0] || null)
+                      themTep3D(e.target.files, false)
                       e.target.value = ''
                     }}
                     className="sr-only"
                   />
                 </label>
+                {dsTep3D.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDsTep3D([])
+                      setKq3D(null)
+                    }}
+                    className="text-xs text-slate-600 hover:text-red-600 px-3 py-2"
+                  >
+                    Xóa danh sách
+                  </button>
+                )}
               </div>
-              {tepAnh && (
-                <p className="text-xs text-slate-600 mt-2 truncate">{tepAnh.name}</p>
+
+              {dsTep3D.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  {dsTep3D.map((f, idx) => (
+                    <div
+                      key={`${f.name}-${idx}`}
+                      className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 truncate"
+                    >
+                      Góc {idx + 1}: {f.name}
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div className="w-full sm:w-56">
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Hiệu chuẩn px/cm (tùy chọn)
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder="Ví dụ: 35.5"
-                  value={pxCm}
-                  onChange={(e) => setPxCm(e.target.value)}
-                  className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
-                />
-              </div>
-
-              <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setCheDo('classic')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                    cheDo === 'classic'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Cơ bản
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCheDo('deep')}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                    cheDo === 'deep'
-                      ? 'bg-red-600 text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Nâng cao
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                disabled={!tepAnh || dangXuLy}
-                className="bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-sm px-6 py-2.5 rounded-lg"
-              >
-                {dangXuLy ? 'Đang phân tích...' : 'Phân tích'}
-              </button>
-            </div>
-
-            {anhXemTruoc && !kq && (
-              <img
-                src={anhXemTruoc}
-                alt="Ảnh xem trước"
-                className="w-40 h-40 object-contain bg-slate-100 rounded-lg border border-slate-200"
-              />
-            )}
-
-            {loi && (
-              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                {loi}
-              </p>
-            )}
-          </form>
-        </section>
-
-        {kq && ttChin && ttCl && (
-          <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 pb-5">
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <p className="text-xs font-medium text-slate-500">Độ chín</p>
-                <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttChin.mau}`}>
-                  {ttChin.ten}
-                </span>
-                <p className="text-sm text-slate-700">
-                  Độ tin cậy: <strong>{pt(kq.do_chin.do_tin_cay)}</strong>
-                </p>
-                {kq.do_chin.ly_do && (
-                  <p className="text-xs text-amber-700">{kq.do_chin.ly_do}</p>
-                )}
-              </div>
-
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <p className="text-xs font-medium text-slate-500">Chất lượng bề mặt</p>
-                <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttCl.mau}`}>
-                  {ttCl.ten}
-                </span>
-                <p className="text-sm text-slate-700">
-                  Độ tin cậy: <strong>{pt(kq.chat_luong.do_tin_cay)}</strong>
-                </p>
-                {kq.chat_luong.ly_do && (
-                  <p className="text-xs text-amber-700">{kq.chat_luong.ly_do}</p>
-                )}
-              </div>
-
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <p className="text-xs font-medium text-slate-500">Khuyết tật & Thời gian</p>
-                <p className="text-sm text-slate-800">
-                  Vùng nghi ngờ: <strong>{kq.khuyet_tat.so_vung}</strong> ({kq.khuyet_tat.ty_le_pct}%)
-                </p>
-                <p className="text-sm text-slate-800">
-                  Hình dáng: <strong>{kq.hinh_hoc.mo_ta_hinh_dang}</strong>
-                </p>
-                <p className="text-xs text-slate-600">
-                  Tổng thời gian: <strong>{kq.tong_ms.toFixed(1)} ms</strong>
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { tieuDe: 'Ảnh gốc', src: kq.anh_trung_gian.anh_goc, nen: 'bg-slate-100' },
-                { tieuDe: 'Mặt nạ phân vùng', src: kq.anh_trung_gian.mask, nen: 'bg-slate-900' },
-                { tieuDe: 'Ảnh tách nền', src: kq.anh_trung_gian.tach_nen, nen: 'bg-slate-900' },
-                { tieuDe: 'Vùng nghi ngờ khuyết tật', src: kq.anh_trung_gian.overlay_khuyet_tat, nen: 'bg-slate-100' },
-              ].map((item) => (
-                <div key={item.tieuDe} className="space-y-1.5 text-center">
-                  <p className="text-xs font-medium text-slate-700">{item.tieuDe}</p>
-                  <div className={`w-full h-44 ${item.nen} rounded-lg border border-slate-200 flex items-center justify-center p-1.5`}>
-                    <img
-                      src={item.src}
-                      alt={item.tieuDe}
-                      className="max-w-full max-h-full object-contain"
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full sm:w-auto">
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Hiệu chuẩn px/cm (tùy chọn)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="Tự động nếu có ArUco"
+                      value={pxCm}
+                      onChange={(e) => setPxCm(e.target.value)}
+                      className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      Cạnh thẻ ArUco (cm)
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0.1"
+                      value={arucoCm}
+                      onChange={(e) => setArucoCm(e.target.value)}
+                      className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
                     />
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
-                <h3 className="text-sm font-semibold text-slate-800">Xác suất độ chín</h3>
-                <div className="space-y-2.5">
-                  {(['UNRIPE', 'SEMI_RIPE', 'RIPE'] as const).map((ma) => {
-                    const tt = NHAN_DO_CHIN[ma]
-                    const val = kq.do_chin.xac_suat[ma] ?? 0
-                    return (
-                      <div key={ma} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span>{tt.ten}</span>
-                          <span className="font-medium">{pt(val)}</span>
-                        </div>
-                        <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${tt.thanh}`}
-                            style={{ width: `${Math.max(0, Math.min(100, val * 100))}%` }}
-                          />
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                <button
+                  type="submit"
+                  disabled={dsTep3D.length < 2 || dangXuLy3D}
+                  className="bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-sm px-6 py-2.5 rounded-lg"
+                >
+                  {dangXuLy3D ? 'Đang dựng 3D...' : 'Ước lượng 3D'}
+                </button>
               </div>
 
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                <h3 className="text-sm font-semibold text-slate-800">Kích thước & Hình dạng</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+              {loi3D && (
+                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {loi3D}
+                </p>
+              )}
+            </form>
+
+            {kq3D && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 border-t border-slate-100 pt-5 items-center">
+                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Diện tích</span>
-                    <span className="font-mono">
-                      {kq.hinh_hoc.dien_tich_px2} px²
-                      {kq.hinh_hoc.dien_tich_cm2 !== undefined ? ` (${kq.hinh_hoc.dien_tich_cm2} cm²)` : ''}
-                    </span>
+                    <span className="text-slate-600">Số góc phân tích</span>
+                    <strong>{kq3D.so_goc} góc</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Chu vi</span>
-                    <span className="font-mono">
-                      {kq.hinh_hoc.chu_vi_px} px
-                      {kq.hinh_hoc.chu_vi_cm !== undefined ? ` (${kq.hinh_hoc.chu_vi_cm} cm)` : ''}
-                    </span>
+                    <span className="text-slate-600">Thể tích ảnh</span>
+                    <strong>{kq3D.the_tich_px3} px³</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Đường kính</span>
-                    <span className="font-mono">
-                      {kq.hinh_hoc.duong_kinh_px} px
-                      {kq.hinh_hoc.duong_kinh_cm !== undefined ? ` (${kq.hinh_hoc.duong_kinh_cm} cm)` : ''}
-                    </span>
+                    <span className="text-slate-600">Thể tích thực tế</span>
+                    <strong>
+                      {kq3D.the_tich_cm3 !== null ? `${kq3D.the_tich_cm3} cm³` : 'Chưa hiệu chuẩn'}
+                    </strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Trục lớn / nhỏ</span>
-                    <span className="font-mono">
-                      {kq.hinh_hoc.truc_lon_px} / {kq.hinh_hoc.truc_nho_px} px
-                      {kq.hinh_hoc.truc_lon_cm !== undefined ? ` (${kq.hinh_hoc.truc_lon_cm}/${kq.hinh_hoc.truc_nho_cm} cm)` : ''}
-                    </span>
+                    <span className="text-slate-600">Khối lượng ước tính</span>
+                    <strong>
+                      {kq3D.khoi_luong_g !== null ? `${kq3D.khoi_luong_g} g` : 'Chưa hiệu chuẩn'}
+                    </strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Độ tròn</span>
-                    <span className="font-mono">{kq.hinh_hoc.do_tron}</span>
+                    <span className="text-slate-600">Nguồn hiệu chuẩn</span>
+                    <strong>{nguon3D || 'Chưa có'}</strong>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Độ lệch tâm</span>
-                    <span className="font-mono">{kq.hinh_hoc.do_lech_tam}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Độ lồi</span>
-                    <span className="font-mono">{kq.hinh_hoc.do_loi}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-600">Tỷ lệ trục</span>
-                    <span className="font-mono">{kq.hinh_hoc.ty_le_truc}</span>
+                  <div className="flex justify-between text-xs text-slate-500 pt-1">
+                    <span>Thời gian xử lý</span>
+                    <span>{kq3D.tong_ms} ms</span>
                   </div>
                 </div>
+
+                <div className="text-center">
+                  {kq3D.mesh_3d && kq3D.mesh_3d.faces.length > 0 ? (
+                    <TrinhXem3D mesh={kq3D.mesh_3d} />
+                  ) : (
+                    <img
+                      src={kq3D.anh_3d_b64}
+                      alt="Mô phỏng 3D"
+                      className="w-full max-w-sm mx-auto rounded-xl border border-slate-200 bg-white"
+                    />
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </section>
         )}
       </div>

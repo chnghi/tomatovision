@@ -9,6 +9,7 @@ import cv2
 import joblib
 import numpy as np
 
+from backend.vision.calibration import tu_dong_hieu_chuan_aruco
 from backend.vision.deep_quality import (
     DEFAULT_DEEP_QUALITY_PATH,
     du_doan_chat_luong_deep,
@@ -94,6 +95,7 @@ def phan_tich_toan_dien(
     models: dict[str, Any] | None = None,
     max_size: int = 320,
     mode: str = "classic",
+    kich_thuoc_aruco_cm: float = 5.0,
 ) -> dict[str, Any]:
     if mode not in ("classic", "deep"):
         raise ValueError("Chế độ phân tích phải là 'classic' hoặc 'deep'")
@@ -104,6 +106,15 @@ def phan_tich_toan_dien(
 
     t_bat_dau = perf_counter()
     cac_mh = models if models is not None else nap_cac_mo_hinh()
+
+    nguon_hieu_chuan: str | None = None
+    if px_cm is not None and px_cm > 0:
+        nguon_hieu_chuan = "thu_cong"
+    else:
+        kq_aruco = tu_dong_hieu_chuan_aruco(img, kich_thuoc_cm=kich_thuoc_aruco_cm)
+        if kq_aruco is not None:
+            px_cm = float(kq_aruco["px_cm"])
+            nguon_hieu_chuan = "aruco"
 
     cao_goc, rong_goc = img.shape[:2]
     anh = resize_anh(img, max_size=max_size)
@@ -197,6 +208,8 @@ def phan_tich_toan_dien(
 
     return {
         "mode": mode,
+        "nguon_hieu_chuan": nguon_hieu_chuan,
+        "px_cm": px_cm,
         "do_chin": kq_chin,
         "chat_luong": kq_cl,
         "hinh_hoc": kq_hinh,
@@ -229,6 +242,13 @@ def phan_tich_tu_duong_dan(
     px_cm: float | None = None,
     models: dict[str, Any] | None = None,
     mode: str = "classic",
+    kich_thuoc_aruco_cm: float = 5.0,
 ) -> dict[str, Any]:
     anh = doc_anh(duong_dan)
-    return phan_tich_toan_dien(anh, px_cm=px_cm, models=models, mode=mode)
+    return phan_tich_toan_dien(
+        anh,
+        px_cm=px_cm,
+        models=models,
+        mode=mode,
+        kich_thuoc_aruco_cm=kich_thuoc_aruco_cm,
+    )

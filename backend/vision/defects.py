@@ -2,6 +2,23 @@ import cv2
 import numpy as np
 
 
+def khu_choi_inpaint(img: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    fg = mask > 0
+    if not np.any(fg):
+        return img.copy()
+
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    choi = np.where(
+        fg & (hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 195), 255, 0
+    ).astype(np.uint8)
+    if not np.any(choi):
+        return img.copy()
+
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    choi = cv2.dilate(choi, kernel, iterations=1)
+    return cv2.inpaint(img, choi, inpaintRadius=5, flags=cv2.INPAINT_TELEA)
+
+
 def phat_hien_khuyet_tat(
     img: np.ndarray,
     mask: np.ndarray,
@@ -19,9 +36,10 @@ def phat_hien_khuyet_tat(
             "ty_le_tham_den_pct": 0.0,
         }
 
+    img_sach = khu_choi_inpaint(img, mask)
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
-    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
-    xam = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    lab = cv2.cvtColor(img_sach, cv2.COLOR_BGR2LAB).astype(np.float32)
+    xam = cv2.cvtColor(img_sach, cv2.COLOR_BGR2GRAY)
 
     # Co nhẹ mask 7x7 để tránh bóng đổ sát mép và mẩu vụn rìa
     kernel_co = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
@@ -29,7 +47,6 @@ def phat_hien_khuyet_tat(
     fg_co = cv2.erode(fg_u8, kernel_co, iterations=1) > 0
     vung_xet = fg_co if np.any(fg_co) else fg
 
-    # Nới ngưỡng chói sáng và giãn 11x11 để cắt sạch viền mờ quanh bóng đèn
     choi_tho = np.where((hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 195), 255, 0).astype(
         np.uint8
     )

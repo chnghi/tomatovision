@@ -23,17 +23,17 @@ def phat_hien_khuyet_tat(
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB).astype(np.float32)
     xam = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
-    # Co nhẹ mask để tránh bóng đổ sát mép và viền lá rìa
-    kernel_co = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    # Co nhẹ mask 7x7 để tránh bóng đổ sát mép và mẩu vụn rìa
+    kernel_co = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
     fg_u8 = np.where(fg, 255, 0).astype(np.uint8)
     fg_co = cv2.erode(fg_u8, kernel_co, iterations=1) > 0
     vung_xet = fg_co if np.any(fg_co) else fg
 
-    # Nới ngưỡng chói sáng và giãn 7x7 để cắt luôn viền mờ quanh đốm phản sáng
-    choi_tho = np.where((hsv[:, :, 1] <= 70) & (hsv[:, :, 2] >= 205), 255, 0).astype(
+    # Nới ngưỡng chói sáng và giãn 11x11 để cắt sạch viền mờ quanh bóng đèn
+    choi_tho = np.where((hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 195), 255, 0).astype(
         np.uint8
     )
-    kernel_choi = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    kernel_choi = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
     choi = cv2.dilate(choi_tho, kernel_choi, iterations=1) > 0
 
     vung_sach = vung_xet & (~choi)

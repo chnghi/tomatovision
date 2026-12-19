@@ -7,6 +7,7 @@ import numpy as np
 import torch
 
 from backend.vision.features import phan_doan_hybrid_or_grabcut
+from backend.vision.segmentation import lay_vung_lon_nhat
 
 DEFAULT_YOLO_SEG_PATH = (
     Path(__file__).resolve().parents[2] / "models/yolo11n-seg.pt"
@@ -69,7 +70,9 @@ def phan_doan_deep(img: np.ndarray, conf: float = 0.25) -> np.ndarray:
                 mask_tot_nhat = m_bin
 
         if mask_tot_nhat is not None and np.any(mask_tot_nhat):
-            return mask_tot_nhat
+            mask_sach = lay_vung_lon_nhat(mask_tot_nhat)
+            if np.any(mask_sach):
+                return mask_sach
     except Exception:
         pass
 

@@ -91,6 +91,7 @@ function App() {
   const [loiKetNoi, setLoiKetNoi] = useState(false)
   const [tepAnh, setTepAnh] = useState<File | null>(null)
   const [pxCm, setPxCm] = useState('')
+  const [cheDo, setCheDo] = useState<'classic' | 'deep'>('classic')
   const [keoTha, setKeoTha] = useState(false)
   const [dangXuLy, setDangXuLy] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
@@ -144,6 +145,7 @@ function App() {
     try {
       const form = new FormData()
       form.append('file', tepAnh)
+      form.append('mode', cheDo)
       if (pxCm.trim() !== '') {
         form.append('px_cm', pxCm.trim())
       }
@@ -257,6 +259,31 @@ function App() {
                   onChange={(e) => setPxCm(e.target.value)}
                   className="w-full text-sm px-3 py-2 rounded-lg border border-slate-300 bg-white"
                 />
+              </div>
+
+              <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setCheDo('classic')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                    cheDo === 'classic'
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Cơ bản
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCheDo('deep')}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md ${
+                    cheDo === 'deep'
+                      ? 'bg-red-600 text-white shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Nâng cao
+                </button>
               </div>
 
               <button

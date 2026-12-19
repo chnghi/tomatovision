@@ -55,8 +55,11 @@ async def analyze_tomato(
     file: UploadFile = File(...),
     px_cm: float | None = Form(None),
     single_crop: bool = Form(True),
+    mode: str = Form("classic"),
 ):
     _ = single_crop
+    if mode not in ("classic", "deep"):
+        raise HTTPException(status_code=400, detail="Chế độ phân tích không hợp lệ")
     du_lieu = await file.read()
     if not du_lieu:
         raise HTTPException(status_code=400, detail="Tệp tải lên rỗng")
@@ -74,7 +77,7 @@ async def analyze_tomato(
     except FileNotFoundError as loi:
         raise HTTPException(status_code=503, detail=str(loi)) from loi
 
-    kq = phan_tich_toan_dien(anh, px_cm=px_cm, models=cac_mh)
+    kq = phan_tich_toan_dien(anh, px_cm=px_cm, models=cac_mh, mode=mode)
     do_chin = kq["do_chin"]
     anh_tg = kq["anh_trung_gian"]
 

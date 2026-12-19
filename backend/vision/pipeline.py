@@ -9,6 +9,12 @@ import cv2
 import joblib
 import numpy as np
 
+from backend.vision.deep_quality import (
+    DEFAULT_DEEP_QUALITY_PATH,
+    du_doan_chat_luong_deep,
+    nap_mo_hinh_chat_luong_deep,
+)
+from backend.vision.deep_seg import phan_doan_deep
 from backend.vision.defects import phat_hien_khuyet_tat
 from backend.vision.features import (
     extract_features_from_image_and_mask,
@@ -31,6 +37,7 @@ def ma_hoa_png_base64(img: np.ndarray) -> str:
 def nap_cac_mo_hinh(
     ripeness_path: str | Path = DEFAULT_MODEL_PATH,
     quality_path: str | Path = DEFAULT_QUALITY_MODEL_PATH,
+    deep_quality_path: str | Path = DEFAULT_DEEP_QUALITY_PATH,
 ) -> dict[str, Any]:
     p_chin = Path(ripeness_path)
     p_cl = Path(quality_path)
@@ -38,10 +45,14 @@ def nap_cac_mo_hinh(
         raise FileNotFoundError(f"Thiếu file model độ chín: {p_chin}")
     if not p_cl.exists():
         raise FileNotFoundError(f"Thiếu file model chất lượng: {p_cl}")
-    return {
+    kq: dict[str, Any] = {
         "ripeness": joblib.load(p_chin),
         "quality": joblib.load(p_cl),
     }
+    p_deep = Path(deep_quality_path)
+    if p_deep.exists():
+        kq["deep_quality"] = nap_mo_hinh_chat_luong_deep(p_deep)
+    return kq
 
 
 def _du_doan_do_chin_tu_mask(
@@ -82,7 +93,10 @@ def phan_tich_toan_dien(
     px_cm: float | None = None,
     models: dict[str, Any] | None = None,
     max_size: int = 320,
+    mode: str = "classic",
 ) -> dict[str, Any]:
+    if mode not in ("classic", "deep"):
+        raise ValueError("Chế độ phân tích phải là 'classic' hoặc 'deep'")
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
     if img.ndim != 3 or img.shape[2] != 3 or img.dtype != np.uint8:
@@ -96,7 +110,7 @@ def phan_tich_toan_dien(
     ty_le_resize = anh.shape[1] / float(rong_goc) if rong_goc > 0 else 1.0
 
     t0 = perf_counter()
-    mask = phan_doan_hybrid_or_grabcut(anh)
+    mask = phan_doan_deep(anh) if mode == "deep" else phan_doan_hybrid_or_grabcut(anh)
     tg_phan_doan = (perf_counter() - t0) * 1000.0
 
     if not np.any(mask):
@@ -146,7 +160,14 @@ def phan_tich_toan_dien(
     tg_kt = (perf_counter() - t3) * 1000.0
 
     t4 = perf_counter()
-    kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
+    if mode == "deep" and (
+        "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
+    ):
+        kq_cl = du_doan_chat_luong_deep(
+            anh, mask, model_bundle=cac_mh.get("deep_quality")
+        )
+    else:
+        kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
     tg_cl = (perf_counter() - t4) * 1000.0
 
     # Nếu không phải cà chua (độ bão hòa quá thấp), đồng bộ chất lượng về UNCERTAIN
@@ -175,6 +196,7 @@ def phan_tich_toan_dien(
     }
 
     return {
+        "mode": mode,
         "do_chin": kq_chin,
         "chat_luong": kq_cl,
         "hinh_hoc": kq_hinh,
@@ -206,6 +228,7 @@ def phan_tich_tu_duong_dan(
     duong_dan: str | Path,
     px_cm: float | None = None,
     models: dict[str, Any] | None = None,
+    mode: str = "classic",
 ) -> dict[str, Any]:
     anh = doc_anh(duong_dan)
-    return phan_tich_toan_dien(anh, px_cm=px_cm, models=models)
+    return phan_tich_toan_dien(anh, px_cm=px_cm, models=models, mode=mode)

@@ -36,3 +36,10 @@ def test_pipeline_end_to_end_va_khong_phai_ca_chua():
     kq_thoi = phan_tich_toan_dien(anh_thoi, models=cac_mh)
     assert kq_thoi["khuyet_tat"]["ty_le_tham_den_pct"] >= 5.0
     assert kq_thoi["chat_luong"]["nhan"] == "Rotten"
+
+    kq_deep = phan_tich_toan_dien(anh_do, models=cac_mh, mode="deep")
+    assert kq_deep["mode"] == "deep"
+    assert kq_deep["chat_luong"]["nhan"] in ("Fresh", "Rotten", "UNCERTAIN")
+
+    with pytest.raises(ValueError):
+        phan_tich_toan_dien(anh_do, models=cac_mh, mode="khong_hop_le")

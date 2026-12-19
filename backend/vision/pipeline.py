@@ -24,7 +24,11 @@ from backend.vision.features import (
 from backend.vision.geometry import phan_tich_hinh_hoc
 from backend.vision.preprocess import doc_anh, resize_anh
 from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, du_doan_chat_luong
-from backend.vision.ripeness import DEFAULT_MODEL_PATH, RipenessPredictor
+from backend.vision.ripeness import (
+    DEFAULT_MODEL_PATH,
+    RipenessPredictor,
+    _CACHE_RIPENESS,
+)
 
 
 def ma_hoa_png_base64(img: np.ndarray) -> str:
@@ -46,8 +50,11 @@ def nap_cac_mo_hinh(
         raise FileNotFoundError(f"Thiếu file model độ chín: {p_chin}")
     if not p_cl.exists():
         raise FileNotFoundError(f"Thiếu file model chất lượng: {p_cl}")
+    key_chin = str(p_chin.resolve())
+    if key_chin not in _CACHE_RIPENESS:
+        _CACHE_RIPENESS[key_chin] = joblib.load(p_chin)
     kq: dict[str, Any] = {
-        "ripeness": joblib.load(p_chin),
+        "ripeness": _CACHE_RIPENESS[key_chin],
         "quality": joblib.load(p_cl),
     }
     p_deep = Path(deep_quality_path)

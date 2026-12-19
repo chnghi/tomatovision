@@ -7,6 +7,7 @@ from typing import Any
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
 
 from backend.vision.deep_seg import phan_doan_deep
@@ -55,10 +56,11 @@ def _trich_luoi_3d(grid: np.ndarray) -> dict[str, list]:
     if not np.any(grid):
         return {"verts": [], "faces": []}
 
-    pad = np.pad(grid.astype(np.float32), 1, mode="constant", constant_values=0.0)
-    verts, faces, _, _ = marching_cubes(pad, level=0.5, step_size=1)
+    pad = np.pad(grid.astype(np.float32), 2, mode="constant", constant_values=0.0)
+    lam_muot = gaussian_filter(pad, sigma=1.0)
+    verts, faces, _, _ = marching_cubes(lam_muot, level=0.5, step_size=1)
     if len(faces) > 6000:
-        verts, faces, _, _ = marching_cubes(pad, level=0.5, step_size=2)
+        verts, faces, _, _ = marching_cubes(lam_muot, level=0.5, step_size=2)
 
     # Chuyển trục (z, y, x) -> (x, y_up, z) và chuẩn hóa vào [-1, 1]
     dinh = np.stack([verts[:, 2], -verts[:, 1], verts[:, 0]], axis=1)

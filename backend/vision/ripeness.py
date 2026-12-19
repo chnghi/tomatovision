@@ -19,6 +19,7 @@ from backend.vision.segmentation import lam_sach_mask, phan_doan_hsv
 DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[2] / "models/ripeness_best_model.joblib"
 )
+_CACHE_RIPENESS: dict[str, dict[str, Any]] = {}
 
 
 class RipenessPredictor:
@@ -27,7 +28,10 @@ class RipenessPredictor:
         model_path: str | Path = DEFAULT_MODEL_PATH,
         confidence_threshold: float = 0.55,
     ) -> None:
-        goi: dict[str, Any] = joblib.load(model_path)
+        key = str(Path(model_path).resolve())
+        if key not in _CACHE_RIPENESS:
+            _CACHE_RIPENESS[key] = joblib.load(model_path)
+        goi = _CACHE_RIPENESS[key]
         self.pipeline = goi["model"]
         self.model_name: str = goi["model_name"]
         self.feature_columns: list[str] = list(goi["feature_columns"])

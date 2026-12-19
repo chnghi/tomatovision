@@ -117,6 +117,7 @@ function TrinhXem3D({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [goc, setGoc] = useState({ yaw: 0.6, pitch: 0.35 })
   const [zoom, setZoom] = useState(1.0)
+  const [khungLuoi, setKhungLuoi] = useState(false)
   const keoRef = useRef<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
@@ -135,18 +136,64 @@ function TrinhXem3D({
     const sy = Math.sin(goc.yaw)
     const cp = Math.cos(goc.pitch)
     const sp = Math.sin(goc.pitch)
-    const scale = Math.min(w, h) * 0.36 * zoom
+    const scale = Math.min(w, h) * 0.35 * zoom
 
-    const p2d: [number, number, number][] = mesh.verts.map(([x, y, z]) => {
+    const chieu = (x: number, y: number, z: number): [number, number, number] => {
       const x1 = x * cy + z * sy
       const z1 = -x * sy + z * cy
       const y2 = y * cp - z1 * sp
       const z2 = y * sp + z1 * cp
       const persp = 3.2 / (3.2 - z2 * 0.65)
       return [w / 2 + x1 * scale * persp, h / 2 - y2 * scale * persp, z2]
-    })
+    }
 
-    const mat: { idx: number[]; z: number; sang: number }[] = []
+    // Mặt phẳng lưới 3D ở đáy (y = -1.05) và bóng đổ mờ dưới trái
+    const ySan = -1.05
+    ctx.strokeStyle = '#cbd5e1'
+    ctx.lineWidth = 1
+    for (let t = -1.2; t <= 1.21; t += 0.4) {
+      const a = chieu(t, ySan, -1.2)
+      const b = chieu(t, ySan, 1.2)
+      ctx.beginPath()
+      ctx.moveTo(a[0], a[1])
+      ctx.lineTo(b[0], b[1])
+      ctx.stroke()
+
+      const c = chieu(-1.2, ySan, t)
+      const d = chieu(1.2, ySan, t)
+      ctx.beginPath()
+      ctx.moveTo(c[0], c[1])
+      ctx.lineTo(d[0], d[1])
+      ctx.stroke()
+    }
+
+    const tamBong = chieu(0, ySan, 0)
+    const bienX = chieu(0.75, ySan, 0)
+    const bienZ = chieu(0, ySan, 0.75)
+    const rx = Math.max(12, Math.hypot(bienX[0] - tamBong[0], bienX[1] - tamBong[1]))
+    const ry = Math.max(6, Math.abs(bienZ[1] - tamBong[1]) + 6)
+    ctx.save()
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)'
+    ctx.beginPath()
+    ctx.ellipse(tamBong[0], tamBong[1], rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+
+    const p2d = mesh.verts.map(([x, y, z]) => chieu(x, y, z))
+
+    // Vector ánh sáng & vector nửa góc cho Phong shading
+    const lx = 0.4
+    const ly = 0.65
+    const lz = 0.64
+    const hx = lx
+    const hy = ly
+    const hz = lz + 1.0
+    const hLen = Math.hypot(hx, hy, hz) || 1
+    const hnx = hx / hLen
+    const hny = hy / hLen
+    const hnz = hz / hLen
+
+    const mat: { idx: number[]; z: number; diff: number; spec: number }[] = []
     for (let i = 0; i < mesh.faces.length; i++) {
       const f = mesh.faces[i]
       const a = p2d[f[0]]
@@ -163,8 +210,13 @@ function TrinhXem3D({
       const nz = ux * vy - uy * vx
       if (nz <= 0) continue
       const len = Math.hypot(nx, ny, nz) || 1
-      const sang = Math.max(0.22, (nx * 0.35 - ny * 0.55 + nz * 0.75) / len)
-      mat.push({ idx: f, z: (a[2] + b[2] + c[2]) / 3, sang })
+      const nnx = nx / len
+      const nny = -ny / len
+      const nnz = nz / len
+      const diff = Math.max(0.0, nnx * lx + nny * ly + nnz * lz)
+      const nh = Math.max(0.0, nnx * hnx + nny * hny + nnz * hnz)
+      const spec = Math.pow(nh, 24)
+      mat.push({ idx: f, z: (a[2] + b[2] + c[2]) / 3, diff, spec })
     }
 
     mat.sort((m1, m2) => m1.z - m2.z)
@@ -173,11 +225,14 @@ function TrinhXem3D({
       const p0 = p2d[i0]
       const p1 = p2d[i1]
       const p2 = p2d[i2]
-      const r = Math.min(255, Math.round(225 * m.sang + 25))
-      const g = Math.min(255, Math.round(55 * m.sang + 10))
-      const b = Math.min(255, Math.round(35 * m.sang + 8))
+      const cuongDo = 0.25 + 0.72 * m.diff
+      const bong = 95 * m.spec
+      const r = Math.min(255, Math.round(218 * cuongDo + bong))
+      const g = Math.min(255, Math.round(42 * cuongDo + bong))
+      const b = Math.min(255, Math.round(30 * cuongDo + bong))
       ctx.fillStyle = `rgb(${r},${g},${b})`
-      ctx.strokeStyle = `rgb(${r},${g},${b})`
+      ctx.strokeStyle = khungLuoi ? 'rgba(15, 23, 42, 0.35)' : `rgb(${r},${g},${b})`
+      ctx.lineWidth = khungLuoi ? 0.6 : 1
       ctx.beginPath()
       ctx.moveTo(p0[0], p0[1])
       ctx.lineTo(p1[0], p1[1])
@@ -186,7 +241,7 @@ function TrinhXem3D({
       ctx.fill()
       ctx.stroke()
     }
-  }, [mesh, goc, zoom])
+  }, [mesh, goc, zoom, khungLuoi])
 
   return (
     <div className="space-y-2">
@@ -219,9 +274,20 @@ function TrinhXem3D({
           className="w-full h-72 touch-none cursor-grab active:cursor-grabbing block"
         />
       </div>
-      <div className="flex items-center justify-between text-xs text-slate-600">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
         <span>Kéo hoặc vuốt để xoay 360°</span>
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setKhungLuoi((v) => !v)}
+            className={`px-2.5 py-1 rounded border ${
+              khungLuoi
+                ? 'border-red-600 bg-red-600 text-white'
+                : 'border-slate-300 bg-white hover:bg-slate-100'
+            }`}
+          >
+            Khung lưới
+          </button>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, +(z - 0.2).toFixed(2)))}

@@ -51,12 +51,10 @@ function App() {
     }
   }, [anhXemTruoc])
 
-  function chonAnh(e: React.ChangeEvent<HTMLInputElement>) {
-    const tep = e.target.files?.[0] || null
+  function chonTepAnh(tep: File | null) {
     setTepAnh(tep)
     setKetQua(null)
     setLoi(null)
-    e.target.value = ''
   }
 
   async function phanTich(e: React.FormEvent) {
@@ -126,7 +124,7 @@ function App() {
           dangXuLy={dangXuLy}
           loi={loi}
           pxPerCmInput={pxPerCmInput}
-          onChonAnh={chonAnh}
+          onChonTep={chonTepAnh}
           onThayDoiPxPerCm={setPxPerCmInput}
           onPhanTich={phanTich}
         />

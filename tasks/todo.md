@@ -229,3 +229,14 @@ npm run lint
 npm run build
 npm run dev
 Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ add file đúng phạm vi task. CI không chạy huấn luyện toàn bộ Dataset. Các script mới và lệnh riêng theo task chỉ chạy được sau khi được triển khai.
+## Cập nhật 20/12/2026 (nhánh fix/keep-old-model)
+- [x] Xuất reports/{segmentation,ripeness,geometry}_metrics.json; scripts/evaluate.py không còn mục thiếu số liệu.
+- [x] Đo độ trễ end-to-end: reports/pipeline_latency.md.
+- [x] Khoảng tin cậy Wilson: reports/confidence_intervals.md.
+- [x] README hướng dẫn tái tạo model; chạy script bằng .venv (numpy 2.4.6) để nạp được model độ chín.
+- [x] Test kiểm tra các tệp metrics tồn tại (backend/tests/test_reports.py).
+- [ ] Duyệt 63 cặp ảnh nghi gần trùng của Quality (scripts/review_cross_split.py).
+- [ ] Ảnh tự chụp ngoài tập, ghi vào data/external/manifest.csv và chạy scripts/evaluate_external_manifest.py.
+- [ ] Quyết định nhánh nộp cuối và dọn nhánh phụ.
+- [ ] Cập nhật báo cáo Word theo trạng thái đã tích hợp.
+

@@ -239,6 +239,9 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Đánh giá lại model chất lượng đã lưu với mask pipeline (reports/quality_pipeline_mask.md).
 - [x] Kiểm tra frontend lint và build đạt; chụp giao diện thật (reports/ui_initial.png, reports/ui_result.png) và kiểm thử luồng webcam giả lập.
 - [x] Tạo hình minh họa pipeline (reports/pipeline_examples.png) và cập nhật bản sao báo cáo Banbaocao_v2.docx (không ghi đè bản gốc).
+- [x] Khóa RNG GrabCut an toàn luồng, gom phân đoạn về `pipeline.py`, thêm `include_visuals` cho `/api/v1/analyze` (128/128 test pytest đạt).
+- [x] Thử nghiệm giảm báo giả vùng nghi ngờ (reports/defects_tuning_val.md) và seed Watershed/LAB (reports/segmentation_seeds_val.md) trên Validation; giữ nguyên cấu hình mặc định để khớp model cũ.
+- [x] Đo lại độ trễ end-to-end độc lập sau refactor: trung vị 180.1 ms, P95 251.4 ms (reports/pipeline_latency.md).
 - [ ] Duyệt 63 cặp ảnh nghi gần trùng của Quality (giữ nguyên theo yêu cầu).
 - [ ] Ảnh tự chụp ngoài tập, ghi vào data/external/manifest.csv và chạy scripts/evaluate_external_manifest.py (giữ nguyên theo yêu cầu).
 - [ ] Quyết định nhánh nộp cuối và dọn nhánh phụ (giữ nguyên theo yêu cầu).

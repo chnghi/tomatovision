@@ -41,7 +41,7 @@ def test_du_doan_chat_luong_model_da_luu():
     assert kq["nhan"] in ("Fresh", "Rotten", "UNCERTAIN")
 
 
-def test_defect_fusion_ghi_de_rotten():
+def test_du_doan_chat_luong_deep_thuan():
     if not DEFAULT_DEEP_QUALITY_PATH.exists():
         return
     import cv2
@@ -52,46 +52,8 @@ def test_defect_fusion_ghi_de_rotten():
         return
     img = cv2.imread(str(mau_tuoi))
     mask = np.full(img.shape[:2], 255, dtype=np.uint8)
-    kq_lanh = du_doan_chat_luong_deep(
-        img,
-        mask,
-        kq_khuyet_tat={"ty_le_pct": 6.5, "ty_le_tham_den_pct": 0.0},
-    )
-    assert kq_lanh["nhan"] == "Fresh"
-
-    import torch
-
-    class _MockNet45(torch.nn.Module):
-        def forward(self, x):
-            return torch.tensor([[0.2, 0.0]], dtype=torch.float32)
-
-    kq_ai_nghi = du_doan_chat_luong_deep(
-        img,
-        mask,
-        model_bundle={
-            "net": _MockNet45(),
-            "device": torch.device("cpu"),
-            "classes": ["Fresh", "Rotten"],
-        },
-        kq_khuyet_tat={"ty_le_pct": 0.5, "ty_le_tham_den_pct": 0.0},
-    )
-    assert kq_ai_nghi["nhan"] == "Rotten"
-    assert kq_ai_nghi["nguon_quyet_dinh"] == "defect_fusion"
-
-    class _MockNet25(torch.nn.Module):
-        def forward(self, x):
-            return torch.tensor([[1.1, 0.0]], dtype=torch.float32)
-
-    kq_loi = du_doan_chat_luong_deep(
-        img,
-        mask,
-        model_bundle={
-            "net": _MockNet25(),
-            "device": torch.device("cpu"),
-            "classes": ["Fresh", "Rotten"],
-        },
-        kq_khuyet_tat={"ty_le_pct": 1.0, "ty_le_tham_den_pct": 0.9},
-    )
-    assert kq_loi["nhan"] == "Rotten"
-    assert kq_loi["nguon_quyet_dinh"] == "defect_fusion"
-    assert kq_loi["do_tin_cay"] >= 0.65
+    kq = du_doan_chat_luong_deep(img, mask)
+    assert kq["nhan"] in ("Fresh", "Rotten")
+    assert "p_rotten" in kq
+    assert 0.0 <= float(kq["p_rotten"]) <= 1.0
+    assert kq["nguon_quyet_dinh"] == "deep_model"

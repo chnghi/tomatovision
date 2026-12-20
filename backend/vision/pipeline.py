@@ -136,6 +136,7 @@ def phan_tich_toan_dien(
         tong_ms = (perf_counter() - t_bat_dau) * 1000.0
         trong = np.zeros_like(anh)
         return {
+            "mode": mode,
             "do_chin": {
                 "nhan": "UNCERTAIN",
                 "nhan_goc": "UNCERTAIN",
@@ -183,27 +184,25 @@ def phan_tich_toan_dien(
         "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
     ):
         goi_deep = cac_mh.get("deep_quality")
-        kq_cl = du_doan_chat_luong_deep(
-            anh, mask, model_bundle=goi_deep, kq_khuyet_tat=kq_kt
-        )
+        kq_cl = du_doan_chat_luong_deep(anh, mask, model_bundle=goi_deep)
     else:
         kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
     tg_cl = (perf_counter() - t4) * 1000.0
 
-    # Nếu không phải cà chua (độ bão hòa quá thấp), đồng bộ chất lượng về UNCERTAIN
-    if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
-        kq_cl["nhan"] = "UNCERTAIN"
-        kq_cl["ly_do"] = "Ảnh không đủ sắc độ cà chua"
-    elif (
-        kq_kt["ty_le_tham_den_pct"] >= 3.5
-        and kq_kt["ty_le_pct"] >= 8.0
-        and kq_cl["nhan"] == "Fresh"
-    ):
-        kq_cl["nhan"] = "Rotten"
-        kq_cl["do_tin_cay"] = round(
-            min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
-        )
-        kq_cl["ly_do"] = "Phát hiện vùng thâm/đen lớn trên bề mặt"
+    if mode == "classic":
+        if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
+            kq_cl["nhan"] = "UNCERTAIN"
+            kq_cl["ly_do"] = "Ảnh không đủ sắc độ cà chua"
+        elif (
+            kq_kt["ty_le_tham_den_pct"] >= 3.5
+            and kq_kt["ty_le_pct"] >= 8.0
+            and kq_cl["nhan"] == "Fresh"
+        ):
+            kq_cl["nhan"] = "Rotten"
+            kq_cl["do_tin_cay"] = round(
+                min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
+            )
+            kq_cl["ly_do"] = "Phát hiện vùng thâm/đen lớn trên bề mặt"
 
     tach_nen = cv2.bitwise_and(anh, anh, mask=mask)
     tong_ms = (perf_counter() - t_bat_dau) * 1000.0

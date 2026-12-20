@@ -9,8 +9,6 @@ import torch
 import torch.nn as nn
 from torchvision import models, transforms
 
-from backend.vision.defects import phat_hien_khuyet_tat
-
 DEFAULT_DEEP_QUALITY_PATH = (
     Path(__file__).resolve().parents[2] / "models/quality_deep_best.pt"
 )
@@ -48,19 +46,59 @@ def nap_mo_hinh_chat_luong_deep(
         return _CACHE_DEEP_QUALITY[key]
 
     thiet_bi = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ckpt = torch.load(p, map_location=thiet_bi, weights_only=True)
-    net = tao_backbone_chat_luong(num_classes=2, pretrained=False)
-    net.load_state_dict(ckpt["state_dict"])
+    ckpt = torch.load(p, map_location=thiet_bi, weights_only=False)
+    state_dict = ckpt.get("model_state_dict") or ckpt.get("state_dict")
+    if state_dict is None:
+        raise KeyError("Checkpoint thiếu model_state_dict/state_dict")
+
+    ds_lop_raw = ckpt.get("classes", DEEP_QUALITY_CLASSES)
+    ds_lop = [_chuan_hoa_ten_lop(str(c)) for c in ds_lop_raw]
+
+    net = tao_backbone_chat_luong(num_classes=len(ds_lop), pretrained=False)
+    net.load_state_dict(state_dict)
     net.to(thiet_bi)
     net.eval()
 
     goi = {
         "net": net,
         "device": thiet_bi,
-        "classes": ckpt.get("classes", DEEP_QUALITY_CLASSES),
+        "classes": ds_lop,
     }
     _CACHE_DEEP_QUALITY[key] = goi
     return goi
+
+
+def _chuan_hoa_ten_lop(ten: str) -> str:
+    t = ten.strip().lower()
+    if t == "fresh":
+        return "Fresh"
+    if t == "rotten":
+        return "Rotten"
+    return ten.strip()
+
+
+def _cat_va_che_nen_crop(
+    img: np.ndarray, mask: np.ndarray, pad_ratio: float = 0.08
+) -> np.ndarray:
+    cao, rong = img.shape[:2]
+    ys, xs = np.where(mask > 0)
+    if len(xs) == 0:
+        return img
+
+    x1, x2 = int(xs.min()), int(xs.max())
+    y1, y2 = int(ys.min()), int(ys.max())
+    bw = x2 - x1 + 1
+    bh = y2 - y1 + 1
+    pad_x = int(round(bw * pad_ratio))
+    pad_y = int(round(bh * pad_ratio))
+
+    x1p = max(0, x1 - pad_x)
+    y1p = max(0, y1 - pad_y)
+    x2p = min(rong, x2 + 1 + pad_x)
+    y2p = min(cao, y2 + 1 + pad_y)
+
+    anh_che = np.where(mask[:, :, None] > 0, img, 0).astype(np.uint8)
+    return anh_che[y1p:y2p, x1p:x2p]
 
 
 def du_doan_chat_luong_deep(
@@ -70,11 +108,13 @@ def du_doan_chat_luong_deep(
     nguong_tin_cay: float = 0.55,
     kq_khuyet_tat: dict[str, object] | None = None,
 ) -> dict[str, object]:
+    _ = (nguong_tin_cay, kq_khuyet_tat)
     if int(np.count_nonzero(mask)) < 25:
         return {
             "nhan": "UNCERTAIN",
             "nhan_goc": "UNCERTAIN",
             "do_tin_cay": 0.0,
+            "p_rotten": 0.0,
             "xac_suat": {"Fresh": 0.0, "Rotten": 0.0},
             "ly_do": "Vùng trái quá nhỏ",
             "nguon_quyet_dinh": "deep_model",
@@ -87,10 +127,10 @@ def du_doan_chat_luong_deep(
     )
     net = goi["net"]
     thiet_bi = goi["device"]
-    ds_lop: list[str] = list(goi["classes"])
+    ds_lop: list[str] = [_chuan_hoa_ten_lop(str(c)) for c in goi["classes"]]
 
-    anh_tach = cv2.bitwise_and(img, img, mask=mask)
-    rgb = cv2.cvtColor(anh_tach, cv2.COLOR_BGR2RGB)
+    crop = _cat_va_che_nen_crop(img, mask, pad_ratio=0.08)
+    rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
     x = _CHUAN_HOA(rgb).unsqueeze(0).to(thiet_bi)
 
     with torch.no_grad():
@@ -103,41 +143,12 @@ def du_doan_chat_luong_deep(
     nhan_goc = ds_lop[idx_max]
     do_tin_cay = float(probs[idx_max])
 
-    ly_do = None
-    if do_tin_cay < nguong_tin_cay:
-        ly_do = f"Độ tin cậy thấp ({do_tin_cay:.2f} < {nguong_tin_cay:.2f})"
-
-    nhan_cuoi = "UNCERTAIN" if ly_do else nhan_goc
-    nguon_quyet_dinh = "deep_model"
-
-    kt = kq_khuyet_tat if kq_khuyet_tat is not None else phat_hien_khuyet_tat(img, mask)
-    ty_le_kt = float(kt.get("ty_le_pct", 0.0))
-    ty_le_den = float(kt.get("ty_le_tham_den_pct", 0.0))
-    if nhan_cuoi in ("Fresh", "UNCERTAIN") and (
-        p_rotten >= 0.40
-        or (p_rotten >= 0.20 and ty_le_den >= 0.8)
-        or (ty_le_den >= 4.0 and p_rotten >= 0.15)
-    ):
-        nhan_cuoi = "Rotten"
-        do_tin_cay = max(0.65, min(0.95, 0.55 + p_rotten * 0.4 + ty_le_kt / 40.0))
-        ly_do = "Kết hợp AI và khuyết tật bề mặt"
-        nguon_quyet_dinh = "defect_fusion"
-    elif (
-        nhan_cuoi == "Rotten"
-        and ty_le_kt < 3.0
-        and ty_le_den < 1.0
-        and do_tin_cay < 0.80
-    ):
-        nhan_cuoi = "Fresh"
-        do_tin_cay = max(0.65, 1.0 - do_tin_cay)
-        ly_do = "Khuyết tật nhỏ, có thể do bóng đổ"
-        nguon_quyet_dinh = "defect_fusion"
-
     return {
-        "nhan": nhan_cuoi,
+        "nhan": nhan_goc,
         "nhan_goc": nhan_goc,
         "do_tin_cay": round(do_tin_cay, 4),
+        "p_rotten": round(p_rotten, 4),
         "xac_suat": {k: round(v, 4) for k, v in xac_suat.items()},
-        "ly_do": ly_do,
-        "nguon_quyet_dinh": nguon_quyet_dinh,
+        "ly_do": None,
+        "nguon_quyet_dinh": "deep_model",
     }

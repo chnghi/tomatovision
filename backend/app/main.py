@@ -165,7 +165,7 @@ def _phan_tich_frame_nhanh(
         "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
     ):
         kq_cl = du_doan_chat_luong_deep(
-            anh, mask, model_bundle=cac_mh.get("deep_quality"), kq_khuyet_tat=kq_kt
+            anh, mask, model_bundle=cac_mh.get("deep_quality")
         )
     else:
         kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
@@ -178,9 +178,8 @@ def _phan_tich_frame_nhanh(
             kq_cl["do_tin_cay"] = round(
                 min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
             )
-
-    if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
-        kq_cl["nhan"] = "UNCERTAIN"
+        if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
+            kq_cl["nhan"] = "UNCERTAIN"
 
     xs_cl = kq_cl.get("xac_suat", {})
     print(

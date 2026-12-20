@@ -205,7 +205,7 @@ function App() {
       }
 
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const wsUrl = `${proto}//${window.location.host}/ws/realtime?mode=deep`
+      const wsUrl = `${proto}//${window.location.host}/ws/realtime`
       const ws = new WebSocket(wsUrl)
       wsRef.current = ws
       dangQuetRef.current = true
@@ -377,7 +377,6 @@ function App() {
     try {
       const form = new FormData()
       form.append('file', tepAnh)
-      form.append('mode', 'deep')
       const res = await fetch('/api/v1/analyze', { method: 'POST', body: form })
       if (!res.ok) {
         setKq(null)

@@ -69,7 +69,7 @@ def test_ws_realtime():
     ok, buf = cv2.imencode(".jpg", img)
     assert ok
 
-    with client.websocket_connect("/ws/realtime?mode=classic") as ws:
+    with client.websocket_connect("/ws/realtime") as ws:
         ws.send_bytes(buf.tobytes())
         d = ws.receive_json()
         assert d["do_chin"] in ("UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN")

@@ -38,9 +38,7 @@ from backend.vision.deep_quality import (
     nap_mo_hinh_chat_luong_deep,
 )
 from backend.vision.deep_seg import phan_doan_deep
-from backend.vision.features import phan_doan_hybrid_or_grabcut
 from backend.vision.preprocess import resize_anh
-from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, du_doan_chat_luong
 
 DATA_DIR = ROOT / "data/deep_quality_cls"
 OUT_DIR = ROOT / "reports/charts"
@@ -368,36 +366,6 @@ def ve_preprocessing_steps() -> None:
     plt.close(fig)
 
 
-def ve_so_sanh_phan_doan() -> None:
-    nguon = [
-        ("fresh_02 (nền thực tế)", resize_anh(_doc_frame_video(RAW_VIDEOS_DIR / "fresh/fresh_02.mp4", 0.25), max_size=320)),
-        ("rotten_07 (vết thối/bóng)", resize_anh(_doc_frame_video(RAW_VIDEOS_DIR / "rotten/rotten_07.mp4", 0.30), max_size=320)),
-        ("semi_ripe_1 (mẫu demo)", resize_anh(cv2.imread(str(ROOT / "outputs/demo_samples/semi_ripe_1_test_0_0.png")), max_size=320)),
-    ]
-    fig, axes = plt.subplots(len(nguon), 3, figsize=(10.5, 9), dpi=150)
-    col_titles = ["Ảnh gốc", "Mask Classic (HYBRID_OR + GrabCut)", "Mask Pure DL (YOLO11n-seg)"]
-
-    for r, (ten, img) in enumerate(nguon):
-        m_classic = phan_doan_hybrid_or_grabcut(img)
-        m_dl = phan_doan_deep(img)
-
-        axes[r, 0].imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-        axes[r, 0].set_ylabel(ten, fontsize=10, fontweight="bold")
-        axes[r, 1].imshow(m_classic, cmap="gray")
-        axes[r, 2].imshow(m_dl, cmap="gray")
-
-        for c in range(3):
-            axes[r, c].set_xticks([])
-            axes[r, c].set_yticks([])
-            if r == 0:
-                axes[r, c].set_title(col_titles[c], fontsize=11, fontweight="bold")
-
-    fig.suptitle("So sánh phân đoạn Classic vs YOLO11n-seg", fontsize=13, fontweight="bold")
-    fig.tight_layout()
-    fig.savefig(OUT_DIR / "seg_compare_classic_vs_dl.png", dpi=150)
-    plt.close(fig)
-
-
 def do_latency_va_xuat_summary(metrics_dl: dict) -> None:
     mau_imgs = []
     for p in sorted((RAW_VIDEOS_DIR / "fresh").glob("*.mp4"))[:3]:
@@ -406,25 +374,11 @@ def do_latency_va_xuat_summary(metrics_dl: dict) -> None:
         mau_imgs.append(resize_anh(_doc_frame_video(p, 0.25), max_size=320))
 
     goi_dl = nap_mo_hinh_chat_luong_deep(DEFAULT_DEEP_QUALITY_PATH)
-    # Warmup
     m0 = phan_doan_deep(mau_imgs[0])
     du_doan_chat_luong_deep(mau_imgs[0], m0, model_bundle=goi_dl)
 
-    import joblib
-    goi_classic = joblib.load(DEFAULT_QUALITY_MODEL_PATH)
-    m_c0 = phan_doan_hybrid_or_grabcut(mau_imgs[0])
-    du_doan_chat_luong(mau_imgs[0], m_c0, model_bundle=goi_classic)
-
-    t_seg_c, t_cl_c, t_seg_dl, t_cl_dl = [], [], [], []
+    t_seg_dl, t_cl_dl = [], []
     for img in mau_imgs * 3:
-        t0 = perf_counter()
-        mc = phan_doan_hybrid_or_grabcut(img)
-        t1 = perf_counter()
-        du_doan_chat_luong(img, mc, model_bundle=goi_classic)
-        t2 = perf_counter()
-        t_seg_c.append((t1 - t0) * 1000.0)
-        t_cl_c.append((t2 - t1) * 1000.0)
-
         t3 = perf_counter()
         md = phan_doan_deep(img)
         t4 = perf_counter()
@@ -433,41 +387,33 @@ def do_latency_va_xuat_summary(metrics_dl: dict) -> None:
         t_seg_dl.append((t4 - t3) * 1000.0)
         t_cl_dl.append((t5 - t4) * 1000.0)
 
-    classic_metrics = json.loads((ROOT / "outputs/quality_metrics.json").read_text(encoding="utf-8"))
-    seg_c_ms = float(np.median(t_seg_c))
-    cl_c_ms = float(np.median(t_cl_c))
     seg_dl_ms = float(np.median(t_seg_dl))
     cl_dl_ms = float(np.median(t_cl_dl))
 
     cm_dl = metrics_dl["confusion_matrix"]
     pc = metrics_dl["per_class"]
 
-    md = f"""# Tổng hợp kết quả thực nghiệm Pure Deep Learning (`reports/charts/`)
+    md = f"""# Tổng hợp kết quả thực nghiệm V2 (`reports/charts/`)
 
-## 1. So sánh phân loại chất lượng bề mặt (Quality: Fresh vs Rotten)
+## 1. Đánh giá phân loại chất lượng bề mặt (`EfficientNet-B0`)
 
-| Tiêu chí | Classic (`SVM RBF` + `HYBRID_OR+GrabCut`) | Pure Deep Learning (`EfficientNet-B0` + `YOLO11n-seg`) |
-|---|---:|---:|
-| Tập đánh giá | Laboro Test (n=168) | Video thực tế Val (n={metrics_dl['num_samples']}) |
-| Accuracy | {classic_metrics['test_accuracy']:.4f} | {metrics_dl['accuracy']:.4f} |
-| Macro-F1 | {classic_metrics['test_macro_f1']:.4f} | {metrics_dl['macro_f1']:.4f} |
-| ROC-AUC | — | {metrics_dl['roc_auc']:.4f} |
-| Precision / Recall / F1 (`fresh`) | — | {pc['fresh']['precision']:.4f} / {pc['fresh']['recall']:.4f} / {pc['fresh']['f1']:.4f} |
-| Precision / Recall / F1 (`rotten`) | Val Recall: {classic_metrics['val_summary']['SVM']['val_recall_rotten']:.4f} | {pc['rotten']['precision']:.4f} / {pc['rotten']['recall']:.4f} / {pc['rotten']['f1']:.4f} |
-| Confusion Matrix (TN, FP, FN, TP) | 130, 4, 1, 33 | {cm_dl['tn']}, {cm_dl['fp']}, {cm_dl['fn']}, {cm_dl['tp']} |
+| Tiêu chí | Giá trị (`data/deep_quality_cls/val`, n={metrics_dl['num_samples']}) |
+|---|---:|
+| Accuracy | {metrics_dl['accuracy']:.4f} |
+| Macro-F1 | {metrics_dl['macro_f1']:.4f} |
+| ROC-AUC | {metrics_dl['roc_auc']:.4f} |
+| Average Precision | {metrics_dl['average_precision']:.4f} |
+| Precision / Recall / F1 (`fresh`, n={pc['fresh']['support']}) | {pc['fresh']['precision']:.4f} / {pc['fresh']['recall']:.4f} / {pc['fresh']['f1']:.4f} |
+| Precision / Recall / F1 (`rotten`, n={pc['rotten']['support']}) | {pc['rotten']['precision']:.4f} / {pc['rotten']['recall']:.4f} / {pc['rotten']['f1']:.4f} |
+| Confusion Matrix (TN, FP, FN, TP) | {cm_dl['tn']}, {cm_dl['fp']}, {cm_dl['fn']}, {cm_dl['tp']} |
 
 ## 2. Độ trễ suy luận trung vị (ms/ảnh, `max_size=320`)
 
-| Công đoạn | Classic (ms/ảnh) | Pure Deep Learning (ms/ảnh) |
-|---|---:|---:|
-| Phân đoạn (Segmentation) | {seg_c_ms:.2f} ms | {seg_dl_ms:.2f} ms |
-| Phân loại chất lượng (Quality) | {cl_c_ms:.2f} ms | {cl_dl_ms:.2f} ms |
-| **Tổng (Seg + Quality)** | **{seg_c_ms + cl_c_ms:.2f} ms** | **{seg_dl_ms + cl_dl_ms:.2f} ms** |
-
-## 3. Lý do chọn kiến trúc Pure Deep Learning
-
-- **YOLO11n-seg (`models/yolo11n-seg.pt`)**: tách trực tiếp đối tượng chính khỏi nền phức tạp, bàn gỗ và bóng đổ mà không cần ngưỡng HSV thủ công hay GrabCut lặp chậm (~{seg_dl_ms:.1f} ms/ảnh so với ~{seg_c_ms:.1f} ms/ảnh).
-- **EfficientNet-B0 (`models/quality_deep_best.pt`)**: học trực tiếp đặc trưng bề mặt trên crop đã che nền đen (`mask == 0 -> 0`, padding `0.08`, `224x224`), đạt Macro-F1 **{metrics_dl['macro_f1']:.4f}** và ROC-AUC **{metrics_dl['roc_auc']:.4f}** mà không cần luật hậu kiểm khuyết tật thủ công.
+| Công đoạn | Thời gian (ms/ảnh) |
+|---|---:|
+| Phân đoạn (`YOLO11n-seg`) | {seg_dl_ms:.2f} ms |
+| Phân loại chất lượng (`EfficientNet-B0`) | {cl_dl_ms:.2f} ms |
+| **Tổng (Seg + Quality)** | **{seg_dl_ms + cl_dl_ms:.2f} ms** |
 """
     (OUT_DIR / "SUMMARY_METRICS.md").write_text(md, encoding="utf-8")
 
@@ -480,7 +426,6 @@ def main() -> None:
     ve_phan_bo_du_lieu()
     ve_duong_cong_huan_luyen(epochs=15)
     ve_preprocessing_steps()
-    ve_so_sanh_phan_doan()
     do_latency_va_xuat_summary(metrics)
     print("Hoàn tất xuất báo cáo tại:", OUT_DIR)
 

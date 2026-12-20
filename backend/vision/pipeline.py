@@ -15,15 +15,11 @@ from backend.vision.deep_quality import (
     du_doan_chat_luong_deep,
     nap_mo_hinh_chat_luong_deep,
 )
-from backend.vision.deep_seg import phan_doan_deep
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH, phan_doan_deep
 from backend.vision.defects import khu_choi_inpaint, phat_hien_khuyet_tat
-from backend.vision.features import (
-    extract_features_from_image_and_mask,
-    phan_doan_hybrid_or_grabcut,
-)
+from backend.vision.features import extract_features_from_image_and_mask
 from backend.vision.geometry import phan_tich_hinh_hoc
 from backend.vision.preprocess import doc_anh, resize_anh
-from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, du_doan_chat_luong
 from backend.vision.ripeness import (
     DEFAULT_MODEL_PATH,
     RipenessPredictor,
@@ -41,26 +37,23 @@ def ma_hoa_png_base64(img: np.ndarray) -> str:
 
 def nap_cac_mo_hinh(
     ripeness_path: str | Path = DEFAULT_MODEL_PATH,
-    quality_path: str | Path = DEFAULT_QUALITY_MODEL_PATH,
     deep_quality_path: str | Path = DEFAULT_DEEP_QUALITY_PATH,
 ) -> dict[str, Any]:
     p_chin = Path(ripeness_path)
-    p_cl = Path(quality_path)
+    p_deep = Path(deep_quality_path)
     if not p_chin.exists():
         raise FileNotFoundError(f"Thiếu file model độ chín: {p_chin}")
-    if not p_cl.exists():
-        raise FileNotFoundError(f"Thiếu file model chất lượng: {p_cl}")
+    if not p_deep.exists():
+        raise FileNotFoundError(f"Thiếu file model chất lượng: {p_deep}")
+    if not DEFAULT_YOLO_SEG_PATH.exists():
+        raise FileNotFoundError(f"Thiếu file model phân đoạn: {DEFAULT_YOLO_SEG_PATH}")
     key_chin = str(p_chin.resolve())
     if key_chin not in _CACHE_RIPENESS:
         _CACHE_RIPENESS[key_chin] = joblib.load(p_chin)
-    kq: dict[str, Any] = {
+    return {
         "ripeness": _CACHE_RIPENESS[key_chin],
-        "quality": joblib.load(p_cl),
+        "deep_quality": nap_mo_hinh_chat_luong_deep(p_deep),
     }
-    p_deep = Path(deep_quality_path)
-    if p_deep.exists():
-        kq["deep_quality"] = nap_mo_hinh_chat_luong_deep(p_deep)
-    return kq
 
 
 def _du_doan_do_chin_tu_mask(
@@ -102,11 +95,8 @@ def phan_tich_toan_dien(
     px_cm: float | None = None,
     models: dict[str, Any] | None = None,
     max_size: int = 320,
-    mode: str = "classic",
     kich_thuoc_aruco_cm: float = 5.0,
 ) -> dict[str, Any]:
-    if mode not in ("classic", "deep"):
-        raise ValueError("Chế độ phân tích phải là 'classic' hoặc 'deep'")
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
     if img.ndim != 3 or img.shape[2] != 3 or img.dtype != np.uint8:
@@ -129,14 +119,13 @@ def phan_tich_toan_dien(
     ty_le_resize = anh.shape[1] / float(rong_goc) if rong_goc > 0 else 1.0
 
     t0 = perf_counter()
-    mask = phan_doan_deep(anh) if mode == "deep" else phan_doan_hybrid_or_grabcut(anh)
+    mask = phan_doan_deep(anh)
     tg_phan_doan = (perf_counter() - t0) * 1000.0
 
     if not np.any(mask):
         tong_ms = (perf_counter() - t_bat_dau) * 1000.0
         trong = np.zeros_like(anh)
         return {
-            "mode": mode,
             "do_chin": {
                 "nhan": "UNCERTAIN",
                 "nhan_goc": "UNCERTAIN",
@@ -180,29 +169,10 @@ def phan_tich_toan_dien(
     tg_kt = (perf_counter() - t3) * 1000.0
 
     t4 = perf_counter()
-    if mode == "deep" and (
-        "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
-    ):
-        goi_deep = cac_mh.get("deep_quality")
-        kq_cl = du_doan_chat_luong_deep(anh, mask, model_bundle=goi_deep)
-    else:
-        kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
+    kq_cl = du_doan_chat_luong_deep(
+        anh, mask, model_bundle=cac_mh.get("deep_quality")
+    )
     tg_cl = (perf_counter() - t4) * 1000.0
-
-    if mode == "classic":
-        if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
-            kq_cl["nhan"] = "UNCERTAIN"
-            kq_cl["ly_do"] = "Ảnh không đủ sắc độ cà chua"
-        elif (
-            kq_kt["ty_le_tham_den_pct"] >= 3.5
-            and kq_kt["ty_le_pct"] >= 8.0
-            and kq_cl["nhan"] == "Fresh"
-        ):
-            kq_cl["nhan"] = "Rotten"
-            kq_cl["do_tin_cay"] = round(
-                min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
-            )
-            kq_cl["ly_do"] = "Phát hiện vùng thâm/đen lớn trên bề mặt"
 
     tach_nen = cv2.bitwise_and(anh, anh, mask=mask)
     tong_ms = (perf_counter() - t_bat_dau) * 1000.0
@@ -215,7 +185,6 @@ def phan_tich_toan_dien(
     }
 
     return {
-        "mode": mode,
         "nguon_hieu_chuan": nguon_hieu_chuan,
         "px_cm": px_cm,
         "do_chin": kq_chin,
@@ -249,7 +218,6 @@ def phan_tich_tu_duong_dan(
     duong_dan: str | Path,
     px_cm: float | None = None,
     models: dict[str, Any] | None = None,
-    mode: str = "classic",
     kich_thuoc_aruco_cm: float = 5.0,
 ) -> dict[str, Any]:
     anh = doc_anh(duong_dan)
@@ -257,6 +225,5 @@ def phan_tich_tu_duong_dan(
         anh,
         px_cm=px_cm,
         models=models,
-        mode=mode,
         kich_thuoc_aruco_cm=kich_thuoc_aruco_cm,
     )

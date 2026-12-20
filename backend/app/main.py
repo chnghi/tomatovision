@@ -25,16 +25,14 @@ from backend.vision.deep_quality import (
     DEFAULT_DEEP_QUALITY_PATH,
     du_doan_chat_luong_deep,
 )
-from backend.vision.deep_seg import phan_doan_deep
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH, phan_doan_deep
 from backend.vision.defects import phat_hien_khuyet_tat
-from backend.vision.features import phan_doan_hybrid_or_grabcut
 from backend.vision.pipeline import (
     _du_doan_do_chin_tu_mask,
     nap_cac_mo_hinh,
     phan_tich_toan_dien,
 )
 from backend.vision.preprocess import resize_anh
-from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, du_doan_chat_luong
 from backend.vision.ripeness import DEFAULT_MODEL_PATH
 
 _MODELS: dict[str, Any] = {}
@@ -46,14 +44,22 @@ def _lay_models() -> dict[str, Any]:
     return _MODELS
 
 
+def _du_mo_hinh_v2() -> bool:
+    return (
+        DEFAULT_MODEL_PATH.exists()
+        and DEFAULT_DEEP_QUALITY_PATH.exists()
+        and DEFAULT_YOLO_SEG_PATH.exists()
+    )
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if DEFAULT_MODEL_PATH.exists() and DEFAULT_QUALITY_MODEL_PATH.exists():
+    if _du_mo_hinh_v2():
         _lay_models()
     yield
 
 
-app = FastAPI(title="TomatoVision API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="TomatoVision API", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -68,8 +74,7 @@ app.add_middleware(
 def kiem_tra():
     return {
         "status": "ok",
-        "model_ready": DEFAULT_MODEL_PATH.exists()
-        and DEFAULT_QUALITY_MODEL_PATH.exists(),
+        "model_ready": _du_mo_hinh_v2(),
     }
 
 
@@ -78,12 +83,9 @@ async def analyze_tomato(
     file: UploadFile = File(...),
     px_cm: float | None = Form(None),
     single_crop: bool = Form(True),
-    mode: str = Form("classic"),
     kich_thuoc_aruco_cm: float = Form(5.0),
 ):
     _ = single_crop
-    if mode not in ("classic", "deep"):
-        raise HTTPException(status_code=400, detail="Chế độ phân tích không hợp lệ")
     if kich_thuoc_aruco_cm <= 0:
         raise HTTPException(status_code=400, detail="Kích thước ArUco phải lớn hơn 0")
     du_lieu = await file.read()
@@ -107,7 +109,6 @@ async def analyze_tomato(
         anh,
         px_cm=px_cm,
         models=cac_mh,
-        mode=mode,
         kich_thuoc_aruco_cm=kich_thuoc_aruco_cm,
     )
     do_chin = kq["do_chin"]
@@ -130,11 +131,10 @@ async def analyze_tomato(
 def _phan_tich_frame_nhanh(
     anh_goc: np.ndarray,
     cac_mh: dict[str, Any],
-    mode: str,
 ) -> dict[str, Any]:
     t0 = perf_counter()
     anh = resize_anh(anh_goc, max_size=320)
-    mask = phan_doan_deep(anh) if mode == "deep" else phan_doan_hybrid_or_grabcut(anh)
+    mask = phan_doan_deep(anh)
 
     if not np.any(mask):
         tong_ms = round((perf_counter() - t0) * 1000.0, 1)
@@ -160,26 +160,9 @@ def _phan_tich_frame_nhanh(
 
     kq_chin = _du_doan_do_chin_tu_mask(anh, mask, cac_mh["ripeness"])
     kq_kt = phat_hien_khuyet_tat(anh, mask)
-
-    if mode == "deep" and (
-        "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
-    ):
-        kq_cl = du_doan_chat_luong_deep(
-            anh, mask, model_bundle=cac_mh.get("deep_quality")
-        )
-    else:
-        kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
-        if (
-            kq_kt["ty_le_tham_den_pct"] >= 3.5
-            and kq_kt["ty_le_pct"] >= 8.0
-            and kq_cl["nhan"] == "Fresh"
-        ):
-            kq_cl["nhan"] = "Rotten"
-            kq_cl["do_tin_cay"] = round(
-                min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
-            )
-        if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
-            kq_cl["nhan"] = "UNCERTAIN"
+    kq_cl = du_doan_chat_luong_deep(
+        anh, mask, model_bundle=cac_mh.get("deep_quality")
+    )
 
     xs_cl = kq_cl.get("xac_suat", {})
     print(
@@ -187,7 +170,7 @@ def _phan_tich_frame_nhanh(
         f"cl_model={kq_cl.get('nhan_goc', kq_cl['nhan'])} "
         f"(fresh={xs_cl.get('Fresh', 0):.2f}, rotten={xs_cl.get('Rotten', 0):.2f}) | "
         f"kt={kq_kt['ty_le_pct']}% | tham_den={kq_kt['ty_le_tham_den_pct']}% | "
-        f"nguon={kq_cl.get('nguon_quyet_dinh', 'classic')}"
+        f"nguon={kq_cl.get('nguon_quyet_dinh', 'deep_model')}"
     )
 
     tong_ms = round((perf_counter() - t0) * 1000.0, 1)
@@ -213,23 +196,16 @@ async def ws_realtime(ws: WebSocket):
         await ws.close()
         return
 
-    mode_mac_dinh = ws.query_params.get("mode", "deep")
-    if mode_mac_dinh not in ("classic", "deep"):
-        mode_mac_dinh = "deep"
-
     try:
         while True:
             msg = await ws.receive()
             if msg["type"] == "websocket.disconnect":
                 break
 
-            mode = mode_mac_dinh
             du_lieu: bytes | None = msg.get("bytes")
             if du_lieu is None and msg.get("text"):
                 try:
                     payload = json.loads(msg["text"])
-                    if payload.get("mode") in ("classic", "deep"):
-                        mode = payload["mode"]
                     chuoi = str(payload.get("image", ""))
                     if "," in chuoi:
                         chuoi = chuoi.split(",", 1)[1]
@@ -257,7 +233,7 @@ async def ws_realtime(ws: WebSocket):
                 await ws.send_json({"error": "Không đọc được khung hình"})
                 continue
 
-            kq = _phan_tich_frame_nhanh(anh, cac_mh, mode)
+            kq = _phan_tich_frame_nhanh(anh, cac_mh)
             await ws.send_json(kq)
     except WebSocketDisconnect:
         pass

@@ -25,6 +25,7 @@ Thumbs.db
 
 # Datasets
 data/*
+raw_videos/
 !data/README.md
 !data/external/
 data/external/*

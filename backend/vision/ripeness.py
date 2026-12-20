@@ -8,6 +8,7 @@ import cv2
 import joblib
 import numpy as np
 
+from backend.vision.defects import khu_choi_inpaint
 from backend.vision.features import (
     extract_features_from_image_and_mask,
     phan_doan_hybrid_or,
@@ -26,7 +27,7 @@ class RipenessPredictor:
     def __init__(
         self,
         model_path: str | Path = DEFAULT_MODEL_PATH,
-        confidence_threshold: float = 0.55,
+        confidence_threshold: float = 0.38,
     ) -> None:
         key = str(Path(model_path).resolve())
         if key not in _CACHE_RIPENESS:
@@ -96,7 +97,8 @@ class RipenessPredictor:
                 kq["segmented"] = np.zeros_like(anh)
             return kq
 
-        dac_trung = extract_features_from_image_and_mask(anh, mask)
+        anh_sach = khu_choi_inpaint(anh, mask)
+        dac_trung = extract_features_from_image_and_mask(anh_sach, mask)
         vector_dt = np.array(
             [[dac_trung[c] for c in self.feature_columns]],
             dtype=np.float64,

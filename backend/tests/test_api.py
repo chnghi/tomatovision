@@ -59,27 +59,25 @@ def test_anh_hop_le():
     assert "visuals" in data and "mask" in data["visuals"]
 
 
-def test_analyze_3d_endpoint():
+def test_ws_realtime():
+    if not DEFAULT_MODEL_PATH.exists():
+        pytest.skip("Chua co model")
+
     img = np.zeros((120, 120, 3), dtype=np.uint8)
     img[:, :] = (20, 20, 20)
-    y, x = np.ogrid[:120, :120]
-    img[(x - 60) ** 2 + (y - 60) ** 2 <= 38 ** 2] = (15, 20, 210)
-    ok, buf = cv2.imencode(".png", img)
+    img[20:100, 20:100] = (15, 20, 210)
+    ok, buf = cv2.imencode(".jpg", img)
     assert ok
-    b = buf.tobytes()
 
-    res = client.post(
-        "/api/v1/analyze-3d",
-        files=[
-            ("files", ("g1.png", b, "image/png")),
-            ("files", ("g2.png", b, "image/png")),
-        ],
-        data={"px_cm": "20.0", "mode": "classic"},
-    )
-    assert res.status_code == 200
-    d = res.json()
-    assert d["so_goc"] == 2
-    assert d["the_tich_cm3"] > 0
-    assert d["khoi_luong_g"] > 0
-    assert d["anh_3d_b64"].startswith("data:image/png;base64,")
-    assert len(d["mesh_3d"]["verts"]) > 0 and len(d["mesh_3d"]["faces"]) > 0
+    with client.websocket_connect("/ws/realtime?mode=classic") as ws:
+        ws.send_bytes(buf.tobytes())
+        d = ws.receive_json()
+        assert d["do_chin"] in ("UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN")
+        assert d["chat_luong"] in ("Fresh", "Rotten", "UNCERTAIN")
+        assert "fps" in d and "tong_ms" in d
+        assert d["bbox"] is None or len(d["bbox"]) == 4
+
+        ws.send_bytes(b"")
+        d_rong = ws.receive_json()
+        assert d_rong["do_chin"] == "UNCERTAIN"
+        assert d_rong["bbox"] is None

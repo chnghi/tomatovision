@@ -40,8 +40,6 @@ def test_pipeline_end_to_end_va_khong_phai_ca_chua():
     kq_deep = phan_tich_toan_dien(anh_do, models=cac_mh, mode="deep")
     assert kq_deep["mode"] == "deep"
     assert kq_deep["chat_luong"]["nhan"] in ("Fresh", "Rotten", "UNCERTAIN")
-    if "deep_quality" in cac_mh:
-        assert str(kq_deep["anh_gradcam_b64"]).startswith("data:image/png;base64,")
 
     with pytest.raises(ValueError):
         phan_tich_toan_dien(anh_do, models=cac_mh, mode="khong_hop_le")

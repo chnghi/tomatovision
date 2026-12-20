@@ -9,7 +9,7 @@ def khu_choi_inpaint(img: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     choi = np.where(
-        fg & (hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 195), 255, 0
+        fg & (hsv[:, :, 1] <= 115) & (hsv[:, :, 2] >= 175), 255, 0
     ).astype(np.uint8)
     if not np.any(choi):
         return img.copy()
@@ -38,22 +38,34 @@ def phat_hien_khuyet_tat(
 
     img_sach = khu_choi_inpaint(img, mask)
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    hsv_sach = cv2.cvtColor(img_sach, cv2.COLOR_BGR2HSV)
     lab = cv2.cvtColor(img_sach, cv2.COLOR_BGR2LAB).astype(np.float32)
     xam = cv2.cvtColor(img_sach, cv2.COLOR_BGR2GRAY)
 
-    # Co nhẹ mask 7x7 để tránh bóng đổ sát mép và mẩu vụn rìa
-    kernel_co = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    # Cắt phần cuống nhô ra bằng opening 15x15 và co nhẹ mép 7x7
     fg_u8 = np.where(fg, 255, 0).astype(np.uint8)
-    fg_co = cv2.erode(fg_u8, kernel_co, iterations=1) > 0
+    k_cuong = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+    fg_mo = cv2.morphologyEx(fg_u8, cv2.MORPH_OPEN, k_cuong)
+    k_co = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    fg_co = cv2.erode(fg_mo if np.any(fg_mo) else fg_u8, k_co, iterations=1) > 0
     vung_xet = fg_co if np.any(fg_co) else fg
 
-    choi_tho = np.where((hsv[:, :, 1] <= 85) & (hsv[:, :, 2] >= 195), 255, 0).astype(
+    choi_tho = np.where((hsv[:, :, 1] < 100) & (hsv[:, :, 2] > 180), 255, 0).astype(
         np.uint8
     )
-    kernel_choi = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
-    choi = cv2.dilate(choi_tho, kernel_choi, iterations=1) > 0
+    k_choi = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+    choi = (cv2.dilate(choi_tho, k_choi, iterations=1) > 0) | (lab[:, :, 0] > 200.0)
 
-    vung_sach = vung_xet & (~choi)
+    # Nếu trái đang/đã chín (a* > 132), bỏ qua vùng xanh lục của cuống
+    med_a_tho = float(np.median(lab[:, :, 1][vung_xet]))
+    la_cuong = (
+        (med_a_tho > 132.0)
+        & (hsv_sach[:, :, 0] >= 35)
+        & (hsv_sach[:, :, 0] <= 85)
+        & (hsv_sach[:, :, 1] >= 30)
+    )
+
+    vung_sach = vung_xet & (~choi) & (~la_cuong)
     vung_mau = vung_sach if np.any(vung_sach) else vung_xet
 
     med_l = float(np.median(lab[:, :, 0][vung_mau]))
@@ -67,16 +79,16 @@ def phat_hien_khuyet_tat(
     )
     med_lech = float(np.median(lech_lab[vung_mau]))
     mad_lech = float(np.median(np.abs(lech_lab[vung_mau] - med_lech)))
-    ng_lech = max(20.0, med_lech + 2.5 * mad_lech)
+    ng_lech = max(18.0, med_lech + 2.3 * mad_lech)
 
     do_toi = med_l - lab[:, :, 0]
     mad_l = float(np.median(np.abs(lab[:, :, 0][vung_mau] - med_l)))
-    ng_toi = max(16.0, 2.2 * mad_l)
+    ng_toi = max(15.0, 2.0 * mad_l)
 
     lap = np.abs(cv2.Laplacian(xam, cv2.CV_32F, ksize=3))
     med_lap = float(np.median(lap[vung_mau]))
     mad_lap = float(np.median(np.abs(lap[vung_mau] - med_lap)))
-    ng_lap = max(12.0, med_lap + 2.5 * mad_lap)
+    ng_lap = max(10.0, med_lap + 2.2 * mad_lap)
 
     ung_vien = vung_mau & (
         ((lech_lab > ng_lech) & ((do_toi > ng_toi) | (lap > ng_lap)))
@@ -96,11 +108,16 @@ def phat_hien_khuyet_tat(
             mask_loc[nhan == i] = 255
             so_vung += 1
 
-    # Tính riêng tỷ lệ vùng thâm/đen/nâu sẫm thực sự bên trong vùng nghi ngờ
+    cuong_xanh = (
+        (hsv_sach[:, :, 0] >= 35)
+        & (hsv_sach[:, :, 0] <= 85)
+        & (hsv_sach[:, :, 1] >= 40)
+    )
     tham_den = (
         (mask_loc > 0)
+        & (~cuong_xanh)
         & ((lab[:, :, 0] < 70.0) | (do_toi > 30.0))
-        & (hsv[:, :, 1] < 165)
+        & (hsv_sach[:, :, 1] < 165)
         & (lech_lab > 20.0)
     )
     m_den = np.where(tham_den, 255, 0).astype(np.uint8)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
@@ -7,16 +9,33 @@ from typing import Any
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from backend.vision.calibration import tu_dong_hieu_chuan_aruco
-from backend.vision.pipeline import nap_cac_mo_hinh, phan_tich_toan_dien
+from backend.vision.deep_quality import (
+    DEFAULT_DEEP_QUALITY_PATH,
+    du_doan_chat_luong_deep,
+)
+from backend.vision.deep_seg import phan_doan_deep
+from backend.vision.defects import phat_hien_khuyet_tat
+from backend.vision.features import phan_doan_hybrid_or_grabcut
+from backend.vision.pipeline import (
+    _du_doan_do_chin_tu_mask,
+    nap_cac_mo_hinh,
+    phan_tich_toan_dien,
+)
 from backend.vision.preprocess import resize_anh
-from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH
+from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, du_doan_chat_luong
 from backend.vision.ripeness import DEFAULT_MODEL_PATH
-from backend.vision.volume_3d import uoc_luong_3d_tu_nhieu_goc
 
 _MODELS: dict[str, Any] = {}
 
@@ -108,71 +127,141 @@ async def analyze_tomato(
     }
 
 
-@app.post("/api/v1/analyze-3d")
-async def analyze_tomato_3d(
-    files: list[UploadFile] = File(...),
-    px_cm: float | None = Form(None),
-    kich_thuoc_aruco_cm: float = Form(5.0),
-    rho: float = Form(0.95),
-    mode: str = Form("deep"),
-):
-    if len(files) < 2 or len(files) > 4:
-        raise HTTPException(status_code=400, detail="Cần từ 2 đến 4 ảnh nhiều góc")
-    if mode not in ("classic", "deep"):
-        raise HTTPException(status_code=400, detail="Chế độ phân tích không hợp lệ")
-    if px_cm is not None and px_cm <= 0:
-        raise HTTPException(status_code=400, detail="Giá trị px/cm phải lớn hơn 0")
-    if kich_thuoc_aruco_cm <= 0 or rho <= 0:
-        raise HTTPException(status_code=400, detail="Tham số hiệu chuẩn không hợp lệ")
-
+def _phan_tich_frame_nhanh(
+    anh_goc: np.ndarray,
+    cac_mh: dict[str, Any],
+    mode: str,
+) -> dict[str, Any]:
     t0 = perf_counter()
-    ds_anh_goc: list[np.ndarray] = []
-    ds_anh_nho: list[np.ndarray] = []
-    for tep in files:
-        du_lieu = await tep.read()
-        if not du_lieu:
-            raise HTTPException(status_code=400, detail="Có tệp ảnh rỗng")
-        anh = cv2.imdecode(np.frombuffer(du_lieu, dtype=np.uint8), cv2.IMREAD_COLOR)
-        if anh is None:
-            raise HTTPException(status_code=400, detail="Không thể đọc một trong các ảnh")
-        ds_anh_goc.append(anh)
-        ds_anh_nho.append(resize_anh(anh, max_size=320))
+    anh = resize_anh(anh_goc, max_size=320)
+    mask = phan_doan_deep(anh) if mode == "deep" else phan_doan_hybrid_or_grabcut(anh)
 
-    ty_le_resize = ds_anh_nho[0].shape[1] / float(ds_anh_goc[0].shape[1])
-    nguon_hieu_chuan: str | None = None
-    if px_cm is not None and px_cm > 0:
-        nguon_hieu_chuan = "thu_cong"
-    else:
-        kq_aruco = tu_dong_hieu_chuan_aruco(
-            ds_anh_goc[0], kich_thuoc_cm=kich_thuoc_aruco_cm
+    if not np.any(mask):
+        tong_ms = round((perf_counter() - t0) * 1000.0, 1)
+        return {
+            "do_chin": "UNCERTAIN",
+            "do_tin_cay_chin": 0.0,
+            "chat_luong": "UNCERTAIN",
+            "do_tin_cay_cl": 0.0,
+            "ty_le_khuyet_tat": 0.0,
+            "bbox": None,
+            "tong_ms": tong_ms,
+            "fps": round(1000.0 / max(tong_ms, 1.0), 1),
+        }
+
+    cao, rong = mask.shape
+    x, y, bw, bh = cv2.boundingRect(np.where(mask > 0, 255, 0).astype(np.uint8))
+    bbox = [
+        round(x / rong, 4),
+        round(y / cao, 4),
+        round(bw / rong, 4),
+        round(bh / cao, 4),
+    ]
+
+    kq_chin = _du_doan_do_chin_tu_mask(anh, mask, cac_mh["ripeness"])
+    kq_kt = phat_hien_khuyet_tat(anh, mask)
+
+    if mode == "deep" and (
+        "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
+    ):
+        kq_cl = du_doan_chat_luong_deep(
+            anh, mask, model_bundle=cac_mh.get("deep_quality"), kq_khuyet_tat=kq_kt
         )
-        if kq_aruco is not None:
-            px_cm = float(kq_aruco["px_cm"])
-            nguon_hieu_chuan = "aruco"
+    else:
+        kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
+        if (
+            kq_kt["ty_le_tham_den_pct"] >= 3.5
+            and kq_kt["ty_le_pct"] >= 8.0
+            and kq_cl["nhan"] == "Fresh"
+        ):
+            kq_cl["nhan"] = "Rotten"
+            kq_cl["do_tin_cay"] = round(
+                min(0.95, 0.60 + kq_kt["ty_le_tham_den_pct"] / 40.0), 4
+            )
+
+    if kq_chin.get("ly_do") and "saturation" in str(kq_chin["ly_do"]).lower():
+        kq_cl["nhan"] = "UNCERTAIN"
+
+    xs_cl = kq_cl.get("xac_suat", {})
+    print(
+        f"[RT] do_chin={kq_chin['nhan']} | "
+        f"cl_model={kq_cl.get('nhan_goc', kq_cl['nhan'])} "
+        f"(fresh={xs_cl.get('Fresh', 0):.2f}, rotten={xs_cl.get('Rotten', 0):.2f}) | "
+        f"kt={kq_kt['ty_le_pct']}% | tham_den={kq_kt['ty_le_tham_den_pct']}% | "
+        f"nguon={kq_cl.get('nguon_quyet_dinh', 'classic')}"
+    )
+
+    tong_ms = round((perf_counter() - t0) * 1000.0, 1)
+    return {
+        "do_chin": kq_chin["nhan"],
+        "do_tin_cay_chin": kq_chin["do_tin_cay"],
+        "chat_luong": kq_cl["nhan"],
+        "do_tin_cay_cl": kq_cl["do_tin_cay"],
+        "ty_le_khuyet_tat": kq_kt["ty_le_pct"],
+        "bbox": bbox,
+        "tong_ms": tong_ms,
+        "fps": round(1000.0 / max(tong_ms, 1.0), 1),
+    }
+
+
+@app.websocket("/ws/realtime")
+async def ws_realtime(ws: WebSocket):
+    await ws.accept()
+    try:
+        cac_mh = _lay_models()
+    except FileNotFoundError:
+        await ws.send_json({"error": "Thiếu file model"})
+        await ws.close()
+        return
+
+    mode_mac_dinh = ws.query_params.get("mode", "deep")
+    if mode_mac_dinh not in ("classic", "deep"):
+        mode_mac_dinh = "deep"
 
     try:
-        kq_3d = uoc_luong_3d_tu_nhieu_goc(
-            ds_anh_nho,
-            px_cm=px_cm,
-            ty_le_resize=ty_le_resize,
-            rho=rho,
-            mode=mode,
-        )
-    except ValueError as loi:
-        raise HTTPException(status_code=422, detail=str(loi)) from loi
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
 
-    tong_ms = round((perf_counter() - t0) * 1000.0, 2)
-    return {
-        "so_goc": kq_3d["so_goc"],
-        "the_tich_px3": kq_3d["the_tich_px3"],
-        "the_tich_cm3": kq_3d["the_tich_cm3"],
-        "khoi_luong_g": kq_3d["khoi_luong_g"],
-        "px_cm": px_cm,
-        "nguon_hieu_chuan": nguon_hieu_chuan,
-        "anh_3d_b64": kq_3d["anh_3d_b64"],
-        "mesh_3d": kq_3d["mesh_3d"],
-        "tong_ms": tong_ms,
-    }
+            mode = mode_mac_dinh
+            du_lieu: bytes | None = msg.get("bytes")
+            if du_lieu is None and msg.get("text"):
+                try:
+                    payload = json.loads(msg["text"])
+                    if payload.get("mode") in ("classic", "deep"):
+                        mode = payload["mode"]
+                    chuoi = str(payload.get("image", ""))
+                    if "," in chuoi:
+                        chuoi = chuoi.split(",", 1)[1]
+                    du_lieu = base64.b64decode(chuoi) if chuoi else b""
+                except Exception:
+                    du_lieu = b""
+
+            if not du_lieu:
+                await ws.send_json(
+                    {
+                        "do_chin": "UNCERTAIN",
+                        "do_tin_cay_chin": 0.0,
+                        "chat_luong": "UNCERTAIN",
+                        "do_tin_cay_cl": 0.0,
+                        "ty_le_khuyet_tat": 0.0,
+                        "bbox": None,
+                        "tong_ms": 0.0,
+                        "fps": 0.0,
+                    }
+                )
+                continue
+
+            anh = cv2.imdecode(np.frombuffer(du_lieu, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if anh is None:
+                await ws.send_json({"error": "Không đọc được khung hình"})
+                continue
+
+            kq = _phan_tich_frame_nhanh(anh, cac_mh, mode)
+            await ws.send_json(kq)
+    except WebSocketDisconnect:
+        pass
 
 
 _FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend/dist"

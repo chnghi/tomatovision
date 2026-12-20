@@ -14,10 +14,9 @@ from backend.vision.deep_quality import (
     DEFAULT_DEEP_QUALITY_PATH,
     du_doan_chat_luong_deep,
     nap_mo_hinh_chat_luong_deep,
-    tao_gradcam_chat_luong,
 )
 from backend.vision.deep_seg import phan_doan_deep
-from backend.vision.defects import phat_hien_khuyet_tat
+from backend.vision.defects import khu_choi_inpaint, phat_hien_khuyet_tat
 from backend.vision.features import (
     extract_features_from_image_and_mask,
     phan_doan_hybrid_or_grabcut,
@@ -68,13 +67,14 @@ def _du_doan_do_chin_tu_mask(
     anh: np.ndarray,
     mask: np.ndarray,
     goi_chin: dict[str, Any],
-    nguong_tin_cay: float = 0.55,
+    nguong_tin_cay: float = 0.38,
 ) -> dict[str, Any]:
     mo_hinh = goi_chin["model"]
     cot_dt: list[str] = list(goi_chin["feature_columns"])
     lop_mh: list[str] = list(goi_chin["classes"])
 
-    dt = extract_features_from_image_and_mask(anh, mask)
+    anh_sach = khu_choi_inpaint(anh, mask)
+    dt = extract_features_from_image_and_mask(anh_sach, mask)
     vec = np.array([[dt[c] for c in cot_dt]], dtype=np.float64)
     nhan_goc = str(mo_hinh.predict(vec)[0])
     mang_xs = mo_hinh.predict_proba(vec)[0]
@@ -179,14 +179,12 @@ def phan_tich_toan_dien(
     tg_kt = (perf_counter() - t3) * 1000.0
 
     t4 = perf_counter()
-    anh_gradcam_b64: str | None = None
     if mode == "deep" and (
         "deep_quality" in cac_mh or DEFAULT_DEEP_QUALITY_PATH.exists()
     ):
         goi_deep = cac_mh.get("deep_quality")
-        kq_cl = du_doan_chat_luong_deep(anh, mask, model_bundle=goi_deep)
-        anh_gradcam_b64 = ma_hoa_png_base64(
-            tao_gradcam_chat_luong(anh, mask, model_bundle=goi_deep)
+        kq_cl = du_doan_chat_luong_deep(
+            anh, mask, model_bundle=goi_deep, kq_khuyet_tat=kq_kt
         )
     else:
         kq_cl = du_doan_chat_luong(anh, mask, model_bundle=cac_mh["quality"])
@@ -221,7 +219,6 @@ def phan_tich_toan_dien(
         "mode": mode,
         "nguon_hieu_chuan": nguon_hieu_chuan,
         "px_cm": px_cm,
-        "anh_gradcam_b64": anh_gradcam_b64,
         "do_chin": kq_chin,
         "chat_luong": kq_cl,
         "hinh_hoc": kq_hinh,

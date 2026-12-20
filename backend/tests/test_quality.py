@@ -7,10 +7,12 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
+from backend.vision.features import phan_doan_hybrid_or_grabcut
 from backend.vision.quality import (
     QUALITY_FEATURE_COLUMNS,
     QualityPredictor,
     dac_trung_be_mat,
+    tach_mask_chat_luong,
     tinh_chi_so_glcm,
     tinh_dac_trung_glcm,
     tinh_dac_trung_lbp,
@@ -172,3 +174,10 @@ def test_mask_rong_nem_loi_khi_trich_dac_trung():
     img, mask = _tao_anh_va_mask()
     with pytest.raises(ValueError):
         dac_trung_be_mat(img, np.zeros_like(mask))
+
+
+def test_mask_hybrid_grabcut_khop_pipeline():
+    img, _ = _tao_anh_va_mask()
+    m_quality = tach_mask_chat_luong(img, phuong_phap="hybrid_grabcut")
+    m_pipeline = phan_doan_hybrid_or_grabcut(img)
+    assert np.array_equal(m_quality, m_pipeline)

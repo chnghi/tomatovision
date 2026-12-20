@@ -234,9 +234,13 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Đo độ trễ end-to-end: reports/pipeline_latency.md.
 - [x] Khoảng tin cậy Wilson: reports/confidence_intervals.md.
 - [x] README hướng dẫn tái tạo model; chạy script bằng .venv (numpy 2.4.6) để nạp được model độ chín.
-- [x] Test kiểm tra các tệp metrics tồn tại (backend/tests/test_reports.py).
-- [ ] Duyệt 63 cặp ảnh nghi gần trùng của Quality (scripts/review_cross_split.py).
-- [ ] Ảnh tự chụp ngoài tập, ghi vào data/external/manifest.csv và chạy scripts/evaluate_external_manifest.py.
-- [ ] Quyết định nhánh nộp cuối và dọn nhánh phụ.
-- [ ] Cập nhật báo cáo Word theo trạng thái đã tích hợp.
+- [x] Test kiểm tra các tệp metrics tồn tại (backend/tests/test_reports.py) và khớp mask pipeline (backend/tests/test_quality.py).
+- [x] Thử 7 biến thể phân đoạn trên Validation (reports/segmentation_variants_val.md); giữ nguyên HYBRID_OR_GC(140, 2).
+- [x] Đánh giá lại model chất lượng đã lưu với mask pipeline (reports/quality_pipeline_mask.md).
+- [x] Kiểm tra frontend lint và build đạt; chụp giao diện thật (reports/ui_initial.png, reports/ui_result.png) và kiểm thử luồng webcam giả lập.
+- [x] Tạo hình minh họa pipeline (reports/pipeline_examples.png) và cập nhật bản sao báo cáo Banbaocao_v2.docx (không ghi đè bản gốc).
+- [ ] Duyệt 63 cặp ảnh nghi gần trùng của Quality (giữ nguyên theo yêu cầu).
+- [ ] Ảnh tự chụp ngoài tập, ghi vào data/external/manifest.csv và chạy scripts/evaluate_external_manifest.py (giữ nguyên theo yêu cầu).
+- [ ] Quyết định nhánh nộp cuối và dọn nhánh phụ (giữ nguyên theo yêu cầu).
+- [ ] Kiểm thử camera trên điện thoại/webcam thật và cập nhật mục lục + đóng góp trong Word.
 

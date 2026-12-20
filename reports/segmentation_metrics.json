@@ -1,0 +1,11 @@
+{
+  "dataset": "Laboro Tomato (1996 crop)",
+  "split": "test",
+  "method": "HYBRID_OR_GC",
+  "iou": 0.7693,
+  "dice": 0.8598,
+  "boundary_f1": 0.3457,
+  "area_error": 0.2298,
+  "time_ms": 23.7666,
+  "source": "scripts/verify_segmentation_test.py"
+}

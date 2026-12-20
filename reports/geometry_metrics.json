@@ -1,0 +1,8 @@
+{
+  "dataset": "Laboro Validation (80 crop) + mask tổng hợp",
+  "split": "val",
+  "condition": "Hình chiếu 2D, đơn vị px",
+  "metric_name": "MAE đường kính tương đương so với mask Polygon",
+  "metric_value": "31.10 px (11.59%)",
+  "source": "scripts/evaluate_geometry.py"
+}

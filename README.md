@@ -159,11 +159,18 @@ python -m uvicorn backend.app.main:app --reload
 
 Backend runs at `http://127.0.0.1:8000` (Swagger UI: `http://127.0.0.1:8000/docs`).
 
-*(Optional)* If `models/quality.joblib` is not present locally and you have the dataset extracted under `data/`, train the surface quality model with:
+#### Rebuilding the models
+
+`models/*.joblib` are not committed. Without them `GET /api/v1/health` reports `model_ready` / `quality_model_ready` as `false` and the matching analysis is skipped. With the datasets extracted under `data/raw/`, rebuild both models from the repository root (`PYTHONPATH` must be the repo root):
 
 ```powershell
-python -m scripts.train_quality
+$env:PYTHONPATH = "."
+python scripts/extract_features.py   # writes outputs/ripeness_features.csv
+python scripts/train_ripeness.py     # writes models/ripeness_best_model.joblib
+python scripts/train_quality.py      # writes models/quality.joblib and reports/quality_*
 ```
+
+`train_quality.py` segments with the LAB mask by default (the committed results). Set `TV_QUALITY_SEG=hybrid_grabcut` to train with the same mask the API pipeline uses.
 
 ### 2. Frontend Setup & Run
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from pathlib import Path
 from time import perf_counter
 from typing import Any
@@ -59,7 +60,8 @@ REPORTS_DIR = GOC / "reports"
 
 RANDOM_STATE = 42
 MAX_SIZE = 320
-SEGMENTATION_METHOD = "lab"
+# Mặc định giữ mask LAB của mô hình đã chốt; đặt TV_QUALITY_SEG=hybrid_grabcut để huấn luyện theo mask của pipeline.
+SEGMENTATION_METHOD = os.environ.get("TV_QUALITY_SEG", "lab")
 CLASSES = ["FRESH", "ROTTEN"]
 
 NHOM_DAC_TRUNG: dict[str, list[str]] = {
@@ -516,7 +518,7 @@ def main() -> None:
         f"- Số lượng mẫu: Train {len(df_train)} ({int((y_train=='FRESH').sum())} Fresh, {int((y_train=='ROTTEN').sum())} Rotten); "
         f"Validation {len(df_val)} ({int((y_val=='FRESH').sum())} Fresh, {int((y_val=='ROTTEN').sum())} Rotten); "
         f"Test {len(df_test)} ({int((y_test=='FRESH').sum())} Fresh, {int((y_test=='ROTTEN').sum())} Rotten).",
-        f"- Tiền xử lý và tách vùng: resize cạnh dài tối đa {MAX_SIZE} px, tách mask quả bằng `{SEGMENTATION_METHOD}` (Otsu kênh Chroma Lab + hình thái học + vùng lớn nhất), mọi đặc trưng màu/GLCM/LBP chỉ tính trong mask quả.",
+        f"- Tiền xử lý và tách vùng: resize cạnh dài tối đa {MAX_SIZE} px, tách mask quả bằng `{SEGMENTATION_METHOD}`, mọi đặc trưng màu/GLCM/LBP chỉ tính trong mask quả.",
         "- Chọn đặc trưng và siêu tham số hoàn toàn trên tập Validation; tập Test chỉ đánh giá một lần sau khi khóa mô hình.",
         "",
         "## 2. So sánh nhóm đặc trưng trên tập Validation",

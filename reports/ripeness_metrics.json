@@ -1,0 +1,11 @@
+{
+  "dataset": "Laboro Tomato (1996 crop)",
+  "split": "test",
+  "model_name": "SoftVotingTop3",
+  "accuracy": 0.9474,
+  "macro_f1": 0.9115,
+  "balanced_accuracy": 0.9093,
+  "semi_ripe_recall": 0.8024,
+  "num_features": 69,
+  "source": "scripts/eval_ripeness_saved.py"
+}

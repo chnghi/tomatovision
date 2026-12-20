@@ -242,8 +242,5 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Khóa RNG GrabCut an toàn luồng, gom phân đoạn về `pipeline.py`, thêm `include_visuals` cho `/api/v1/analyze` (128/128 test pytest đạt).
 - [x] Thử nghiệm giảm báo giả vùng nghi ngờ (reports/defects_tuning_val.md) và seed Watershed/LAB (reports/segmentation_seeds_val.md) trên Validation; giữ nguyên cấu hình mặc định để khớp model cũ.
 - [x] Đo lại độ trễ end-to-end độc lập sau refactor: trung vị 180.1 ms, P95 251.4 ms (reports/pipeline_latency.md).
-- [ ] Duyệt 63 cặp ảnh nghi gần trùng của Quality (giữ nguyên theo yêu cầu).
-- [ ] Ảnh tự chụp ngoài tập, ghi vào data/external/manifest.csv và chạy scripts/evaluate_external_manifest.py (giữ nguyên theo yêu cầu).
-- [ ] Quyết định nhánh nộp cuối và dọn nhánh phụ (giữ nguyên theo yêu cầu).
 - [ ] Kiểm thử camera trên điện thoại/webcam thật và cập nhật mục lục + đóng góp trong Word.
 

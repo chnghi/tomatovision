@@ -8,305 +8,201 @@
 ![OpenCV](https://img.shields.io/badge/OpenCV-Computer_Vision-5C3EE8?logo=opencv&logoColor=white)
 ![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Machine_Learning-F7931E?logo=scikitlearn&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-![Status](https://img.shields.io/badge/Status-In_Development-yellow)
-![CI](https://github.com/chnghi/tomatovision/actions/workflows/ci.yml/badge.svg?branch=develop)
+![Status](https://img.shields.io/badge/Status-Integrated-brightgreen)
 
 ## Overview
 
-TomatoVision is a full-stack computer vision application designed to assess and classify the external quality of tomatoes using traditional digital image processing techniques and Support Vector Machines (SVM).
+TomatoVision is a full-stack computer vision application designed to assess and classify the external quality of tomatoes using classical digital image processing techniques and supervised machine learning (SVM & ensemble models).
 
-The system combines a React-based web interface with a FastAPI backend and a modular image processing engine. It analyzes visual characteristics, including ripeness, size, shape, and surface defects, to support automated quality assessment.
+The system combines a React + TypeScript web interface with a FastAPI backend and a modular computer vision pipeline. It analyzes four key external criteria from uploaded or camera-captured tomato images:
+1. **Ripeness Classification:** Unripe, Semi-ripe, Ripe (with `UNCERTAIN` fallback when confidence or image quality is insufficient).
+2. **2D Size & Geometry Analysis:** Projected area, perimeter, equivalent diameter, major/minor axes via ellipse fitting, circularity, eccentricity, and solidity (in pixels, or `cm`/`cm²` when calibrated with `px_per_cm`).
+3. **Surface Defect Localization:** Local HSV/Lab anomaly detection with glare filtering to highlight suspected defect regions and estimate projected defect ratio (%).
+4. **Surface Quality Classification:** Fresh vs. Rotten classification using color, GLCM, LBP, and surface roughness features.
 
 This project is developed as part of a university Digital Image Processing course.
 
-## Project Objectives
+## Implemented Features
 
-- Apply digital image processing techniques to agricultural quality assessment.
-- Extract quantitative color, geometric, and texture features.
-- Develop machine learning models for tomato classification.
-- Evaluate and compare image processing and classification methods.
-- Build an interactive web application with a modular and maintainable architecture.
+### Image Processing & Segmentation
+- [x] Image acquisition from datasets, local file upload, phone camera (`capture="environment"`), and live webcam (`getUserMedia`)
+- [x] Image resizing with aspect-ratio preservation and resize-scale tracking
+- [x] Image denoising (Gaussian, Median) and optional CLAHE contrast enhancement
+- [x] Color space conversion (RGB, HSV, CIELAB)
+- [x] Tomato segmentation (HSV/Lab thresholding, Otsu, Watershed, Hybrid OR + GrabCut)
+- [x] Morphological operations (Opening, Closing, Hole Filling) and contour extraction
 
-## Planned Features
+### Quality Assessment & Machine Learning
+- [x] 3-class ripeness classification (`UNRIPE`, `SEMI_RIPE`, `RIPE`) with 69 color + shape features
+- [x] 2D size & shape analysis (`area_px`, `perimeter_px`, `equivalent_diameter_px`, `major/minor_axis_px`, `circularity`, `eccentricity`, `solidity`) with optional `px_per_cm` calibration
+- [x] Suspected surface defect region masking and overlay visualization
+- [x] Fresh / Rotten surface quality classification using GLCM, LBP, color, and defect features
 
-### Image Processing
-
-- [ ] Image acquisition from datasets, uploads, and cameras
-- [ ] Image denoising using Gaussian and Median filters
-- [ ] Contrast enhancement using CLAHE
-- [ ] Color space conversion (RGB, HSV, CIELAB)
-- [ ] Tomato segmentation
-- [ ] Morphological operations
-- [ ] Contour and connected component analysis
-
-### Quality Assessment
-
-- [ ] Ripeness classification
-- [ ] Size and dimensional analysis
-- [ ] Shape and geometric analysis
-- [ ] Color and texture feature extraction
-- [ ] Surface defect analysis
-- [ ] Overall quality classification using SVM
-
-### Web Application
-
-- [ ] Responsive React user interface
-- [ ] Image upload and camera capture
-- [ ] REST API integration
-- [ ] Intermediate image processing visualization
-- [ ] Interactive quality assessment results
-- [ ] Model evaluation dashboard
-- [ ] Multi-view inspection (optional)
-
-### Software Engineering
-
-- [ ] Modular frontend and backend architecture
-- [ ] API documentation
-- [ ] Automated testing
-- [ ] Continuous integration with GitHub Actions
-- [ ] Docker-based deployment (optional)
+### Web Application & Engineering
+- [x] Responsive React + TypeScript + Tailwind CSS user interface
+- [x] Phone camera capture over local Wi-Fi (`host: true`) and live webcam preview
+- [x] FastAPI REST API with Swagger UI (`/docs`)
+- [x] Intermediate step visualizations (original, mask, segmented, geometry overlay, defect mask, defect overlay)
+- [x] Automated backend unit & integration test suite (`pytest`) and frontend checks (`eslint`, `tsc`, `vite build`)
+- [x] Continuous Integration with GitHub Actions
 
 ## System Architecture
 
 ```mermaid
 flowchart TD
-    U["User / Camera / Image Upload"] --> FE["Frontend - React + TypeScript"]
+    U["User / Phone Camera / Image Upload"] --> FE["Frontend - React + TypeScript"]
     FE <-->|REST API| BE["Backend - FastAPI"]
-    BE --> P["Image Preprocessing"]
-    P --> S["Image Segmentation"]
-    S --> M["Morphological Processing"]
-    M --> F["Feature Extraction"]
+    BE --> PL["Vision Pipeline (pipeline.py)"]
+    PL --> P["Preprocessing & Segmentation"]
+    P --> R["Ripeness Classification (ripeness.py)"]
+    P --> G["2D Geometry Analysis (geometry.py)"]
+    P --> D["Defect Detection (defects.py)"]
+    D --> Q["Surface Quality SVM (quality.py)"]
 
-    F --> C["Color Features"]
-    F --> G["Geometric Features"]
-    F --> T["Texture Features"]
+    R --> OUT["JSON Results & Base64 Visuals"]
+    G --> OUT
+    D --> OUT
+    Q --> OUT
+    OUT --> FE
 
-    C --> R["Ripeness Classification"]
-    G --> SG["Size and Shape Analysis"]
-    C --> D["Surface Defect Analysis"]
-    T --> D
-
-    R --> Q["Overall Quality Assessment"]
-    SG --> Q
-    D --> Q
-
-    Q --> OUT["Structured Analysis Results"]
-    OUT --> BE
-
-    DS["Research Datasets"] --> TR["Model Training and Evaluation"]
-    TR --> ML["Trained SVM Models"]
+    DS["Manifest & Splits (data/splits)"] --> TR["Offline Training & Evaluation (scripts/)"]
+    TR --> ML["Saved Models (models/*.joblib)"]
     ML --> R
-    ML --> D
+    ML --> Q
 ```
 
 ## Technology Stack
 
-### Frontend
-
-| Technology | Purpose |
+| Layer | Technologies |
 |---|---|
-| React | Component-based user interface |
-| TypeScript | Type-safe frontend development |
-| Vite | Development server and build tool |
-| Tailwind CSS | Responsive styling |
-| Recharts | Interactive data visualization |
-| Vitest | Frontend unit testing |
-
-### Backend
-
-| Technology | Purpose |
-|---|---|
-| Python | Core programming language |
-| FastAPI | REST API framework |
-| Uvicorn | ASGI application server |
-| Pydantic | Data validation and API schemas |
-| Swagger UI | Interactive API documentation |
-
-### Computer Vision and Machine Learning
-
-| Technology | Purpose |
-|---|---|
-| OpenCV | Digital image processing |
-| NumPy | Numerical computation |
-| Scikit-image | Image analysis and feature extraction |
-| Scikit-learn | Machine learning and SVM |
-| Joblib | Model serialization |
-| Matplotlib | Experimental result visualization |
-
-### Development and Testing
-
-| Technology | Purpose |
-|---|---|
-| Git | Version control |
-| GitHub | Source code management and collaboration |
-| Pytest | Backend and algorithm testing |
-| GitHub Actions | Continuous integration |
-| Docker | Containerization (optional) |
-
-## Image Processing Pipeline
-
-| Stage | Planned Techniques |
-|---|---|
-| Image acquisition | Dataset, image upload, camera capture |
-| Preprocessing | Gaussian filter, Median filter, CLAHE |
-| Segmentation | HSV, CIELAB, Otsu thresholding |
-| Morphological processing | Erosion, Dilation, Opening, Closing, Hole Filling |
-| Geometric analysis | Area, Perimeter, Equivalent Diameter, Circularity, Eccentricity, Solidity |
-| Color analysis | Color statistics, HSV, CIELAB, Histograms |
-| Texture analysis | Gray-Level Co-occurrence Matrix (GLCM) |
-| Classification | Support Vector Machine (SVM) |
-| Evaluation | Accuracy, Precision, Recall, F1-score, Confusion Matrix |
+| **Frontend** | React, TypeScript, Vite, Tailwind CSS |
+| **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic |
+| **Vision & ML** | OpenCV, NumPy, Scikit-image, Scikit-learn, Joblib, Pandas, Matplotlib |
+| **Testing & CI** | Pytest, HTTPX, ESLint, TypeScript (`tsc`), GitHub Actions |
 
 ## Datasets
 
-The project plans to use three publicly available research datasets.
+The project uses three publicly available research datasets (raw images are not committed to Git):
 
 | Dataset | Purpose |
 |---|---|
-| [Tomato Fruits Dataset](https://data.mendeley.com/datasets/x4s2jz55dx/1) | Primary training and internal evaluation |
-| [Laboro Tomato](https://github.com/laboroai/LaboroTomato) | Segmentation evaluation and additional ripeness data |
-| [Tomato Maturity Detection and Quality Grading](https://data.mendeley.com/datasets/s42kpg8h37/1) | Independent evaluation using compatible class labels |
+| [Tomato Fruits Dataset](https://data.mendeley.com/datasets/x4s2jz55dx/1) | Preprocessing, segmentation, and 2D geometry experiments |
+| [Laboro Tomato](https://github.com/laboroai/LaboroTomato) | Segmentation evaluation (Polygon masks) and 3-class ripeness training/evaluation |
+| [Tomato Maturity Detection and Quality Grading](https://data.mendeley.com/datasets/s42kpg8h37/1) | Fresh/Rotten surface quality training/evaluation and supplementary checks |
 
-Each dataset is processed according to its original annotations, class definitions, and acquisition conditions.
-
-Raw datasets are not included in this repository.
+See [data/README.md](data/README.md) and [reports/dataset_summary.md](reports/dataset_summary.md) for manifest details and split protocols.
 
 ## Project Structure
 
-The following structure represents the planned project architecture.
-
 ```text
 tomatovision/
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── hooks/
-│   │   ├── services/
-│   │   ├── types/
-│   │   └── utils/
-│   ├── package.json
-│   └── vite.config.ts
-│
 ├── backend/
 │   ├── app/
-│   │   ├── main.py
-│   │   ├── api/
-│   │   ├── schemas/
-│   │   ├── services/
-│   │   └── core/
+│   │   └── main.py                  # FastAPI endpoints (/, /api/v1/health, /api/v1/analyze)
 │   ├── vision/
-│   │   ├── preprocess.py
-│   │   ├── segmentation.py
-│   │   ├── geometry.py
-│   │   ├── ripeness.py
-│   │   ├── texture.py
-│   │   ├── defects.py
-│   │   ├── classifier.py
-│   │   └── pipeline.py
-│   ├── tests/
+│   │   ├── preprocess.py            # Resizing, denoising, CLAHE, glare helpers
+│   │   ├── segmentation.py          # HSV/Lab/Otsu/Watershed segmentation & morphology
+│   │   ├── features.py              # 69-dim ripeness color+shape features & GrabCut mask
+│   │   ├── geometry.py              # 2D size, ellipse fitting, shape metrics & overlay
+│   │   ├── ripeness.py              # RipenessPredictor (3-class + UNCERTAIN)
+│   │   ├── defects.py               # Suspected surface defect localization & ratio
+│   │   ├── quality.py               # GLCM/LBP/roughness features & QualityPredictor
+│   │   ├── metrics.py               # IoU, Dice, and segmentation metrics
+│   │   └── pipeline.py              # End-to-end orchestration (phan_tich)
+│   ├── tests/                       # Unit and integration tests (pytest)
 │   └── requirements.txt
 │
-├── data/
-│   ├── raw/
-│   ├── processed/
-│   ├── annotations/
-│   ├── splits/
-│   └── README.md
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── AnhDauVao.tsx        # Upload, phone camera capture, live webcam, px/cm input
+│   │   │   ├── KetQuaDoChin.tsx     # Ripeness label, probabilities & color features
+│   │   │   ├── KetQuaHinhHoc.tsx    # 2D geometry overlay & size/shape metrics
+│   │   │   ├── KetQuaBeMat.tsx      # Surface quality & suspected defect summary
+│   │   │   └── CacBuocXuLy.tsx      # Intermediate image processing steps gallery
+│   │   ├── services/
+│   │   │   └── api.ts               # Typed API client for FastAPI
+│   │   └── App.tsx
+│   ├── package.json
+│   └── vite.config.ts               # LAN host enabled & /api proxy to :8000
 │
-├── models/
-├── scripts/
-├── reports/
-├── docs/
-├── tasks/
-├── .github/
-│   └── workflows/
-├── .gitignore
+├── data/
+│   ├── splits/                      # Deterministic CSV manifests and splits
+│   └── README.md
+├── models/                          # Trained .joblib models (not committed)
+├── reports/                         # Evaluation metrics, summaries, and plots
+├── scripts/                         # Dataset prep, training, and evaluation scripts
+├── tasks/                           # plan.md and todo.md
+├── .github/workflows/ci.yml
 └── README.md
 ```
 
-## Planned API Endpoints
+## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/v1/health` | Check backend status |
-| POST | `/api/v1/analyze` | Analyze and classify a tomato image |
-| GET | `/api/v1/models` | Retrieve model information |
-| GET | `/api/v1/evaluation` | Retrieve experimental evaluation results |
+| `GET` | `/` | Root API status message |
+| `GET` | `/api/v1/health` | Backend health check (`status`, `model_ready`, `quality_model_ready`) |
+| `POST` | `/api/v1/analyze` | Multipart image upload (`file`, optional `single_crop`, optional `px_per_cm`) returning ripeness, 2D geometry, surface quality, warnings, and Base64 visuals |
 
-Interactive API documentation will be available through Swagger UI at `/docs` once the backend is implemented.
+Interactive API documentation is available at `/docs` (Swagger UI) when the backend server is running.
 
-## Model Evaluation
+## Getting Started
 
-The experimental evaluation will focus on:
+### 1. Backend Setup & Run
 
-- Image preprocessing effectiveness
-- Segmentation performance
-- Feature extraction effectiveness
-- Comparison of SVM kernel functions
-- Ripeness classification performance
-- Overall quality classification performance
-- Generalization across independent datasets
-- Image processing and inference time
+```powershell
+cd tomatovision
+python -m pip install -r backend/requirements.txt
+python -m uvicorn backend.app.main:app --reload
+```
 
-Evaluation metrics will include:
+Backend runs at `http://127.0.0.1:8000` (Swagger UI: `http://127.0.0.1:8000/docs`).
 
-- Accuracy
-- Precision
-- Recall
-- F1-score
-- Confusion Matrix
-- Intersection over Union (IoU), where ground-truth masks are available
-- Dice Coefficient, where ground-truth masks are available
+*(Optional)* If `models/quality.joblib` is not present locally and you have the dataset extracted under `data/`, train the surface quality model with:
 
-Experimental results will be published after model training and validation.
+```powershell
+python -m scripts.train_quality
+```
+
+### 2. Frontend Setup & Run
+
+```powershell
+cd tomatovision/frontend
+npm ci
+npm run dev
+```
+
+Frontend runs at `http://localhost:5173`. Because `server.host` is enabled in `vite.config.ts` and `/api` is proxied to `http://127.0.0.1:8000`, devices on the same Wi-Fi network can open `http://<your-computer-ip>:5173` and use **"Chụp bằng Camera"** directly from a phone.
+
+### 3. Running Tests & Checks
+
+```powershell
+# Backend tests
+cd tomatovision
+python -m pytest backend/tests -q
+
+# Frontend lint & production build
+cd frontend
+npm run lint
+npm run build
+```
 
 ## Research Scope and Limitations
 
-- The system focuses on external quality assessment using two-dimensional RGB images.
-- Physical size estimation requires appropriate image calibration.
-- Surface defect analysis is limited to visually observable regions.
-- Estimated defect ratios represent projected image areas rather than the entire fruit surface.
-- Quantitative defect localization evaluation requires ground-truth defect masks.
-- Internal quality characteristics are outside the scope of this project.
-
-## Roadmap
-
-- [x] Problem definition
-- [x] Initial technology selection
-- [x] GitHub repository creation
-- [ ] Dataset preparation
-- [ ] Project architecture initialization
-- [ ] Image preprocessing
-- [ ] Image segmentation
-- [ ] Feature extraction
-- [ ] Machine learning model development
-- [ ] FastAPI backend development
-- [ ] React frontend development
-- [ ] Frontend and backend integration
-- [ ] Experimental evaluation
-- [ ] Automated testing
-- [ ] Final documentation
-- [ ] Application demonstration
+- The system focuses on external quality assessment using 2D RGB images of a single tomato on a relatively simple background.
+- Physical size estimation (`cm` / `cm²`) is only computed when the user supplies a valid `px_per_cm` calibration factor on the same focal plane (automatically adjusted for internal image resizing).
+- Surface defect analysis highlights visually abnormal regions on the visible side of the fruit; projected defect ratios do not represent the entire 3D fruit surface.
+- Internal quality characteristics and food safety are outside the scope of this project.
 
 ## Development Team
 
-| Member | Project Role |
+| Member | Primary Responsibilities |
 |---|---|
-| Chau Huu Nghi | Project Contributor |
-| Tran Huu Loc | Project Contributor |
-| Le Ba Tam | Project Contributor |
-
-## Project Status
-
-**Currently under active development.**
-
-Installation instructions, demonstration screenshots, trained models, and experimental results will be added as implementation progresses.
+| **Chau Huu Nghi** | Dataset preparation, preprocessing, segmentation, morphology, ripeness baseline |
+| **Tran Huu Loc** | 2D geometry & calibration (`TV-04`), ripeness features/integration (`TV-05`), React input/camera/ripeness/geometry UI (`TV-06`) |
+| **Le Ba Tam** | Surface defect localization (`TV-07`), texture & quality SVM (`TV-08`), surface UI, evaluation & integration testing (`TV-09`) |
 
 ## Acknowledgements
 
-This project uses publicly available research datasets and open-source technologies.
-
-All dataset credits belong to their respective authors and research institutions.
+This project uses publicly available research datasets and open-source technologies. All dataset credits belong to their respective authors and research institutions.

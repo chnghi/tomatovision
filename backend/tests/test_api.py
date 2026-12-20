@@ -112,3 +112,25 @@ def test_hieu_chuan_cm_khi_anh_bi_resize():
     assert geom["calibrated"] is True
     assert geom["px_per_cm"] == 32.0
     assert np.isclose(geom["equivalent_diameter_cm"], 10.0, rtol=0.08)
+
+
+def test_analyze_skip_visuals_reduces_payload():
+    img = np.zeros((160, 160, 3), dtype=np.uint8)
+    img[:, :] = (20, 20, 20)
+    cv2.circle(img, (80, 80), 40, (10, 10, 220), -1)
+    ok, buf = cv2.imencode(".png", img)
+    assert ok
+
+    full = client.post(
+        "/api/v1/analyze",
+        files={"file": ("t.png", buf.tobytes(), "image/png")},
+        data={"single_crop": "true", "include_visuals": "true"},
+    )
+    lite = client.post(
+        "/api/v1/analyze",
+        files={"file": ("t.png", buf.tobytes(), "image/png")},
+        data={"single_crop": "true", "include_visuals": "false"},
+    )
+    assert full.status_code == 200 and lite.status_code == 200
+    assert lite.json()["visuals"] == {}
+    assert len(lite.content) < len(full.content)

@@ -56,6 +56,7 @@ async def analyze_tomato(
     file: UploadFile = File(...),
     single_crop: bool = Form(True),
     px_per_cm: float | None = Form(None),
+    include_visuals: bool = Form(True),
 ):
     if px_per_cm is not None and (not math.isfinite(px_per_cm) or px_per_cm <= 0):
         raise HTTPException(
@@ -83,8 +84,12 @@ async def analyze_tomato(
         raise HTTPException(status_code=422, detail=str(err)) from err
 
     anh_trung_gian = kq.pop("visuals_raw")
-    kq["visuals"] = {
-        ten: _encode_png_data_url(anh_item)
-        for ten, anh_item in anh_trung_gian.items()
-    }
+    kq["visuals"] = (
+        {
+            ten: _encode_png_data_url(anh_item)
+            for ten, anh_item in anh_trung_gian.items()
+        }
+        if include_visuals
+        else {}
+    )
     return kq

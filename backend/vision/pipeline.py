@@ -88,33 +88,32 @@ def phan_tich(
             "Chưa hiệu chuẩn tỷ lệ thực (px_per_cm), không quy đổi kích thước sang cm/cm²."
         )
 
-    # Bước 1 + 2: Phân đoạn và phân loại độ chín
+    # Bước 1: Chọn vùng crop, chuẩn hóa kích thước và phân đoạn ngay tại pipeline
     so_vung = 1
-    if ripeness_predictor is not None:
-        ds_kq = ripeness_predictor.predict_image(
-            img, single_crop=single_crop, return_visuals=True
-        )
-        if not ds_kq:
+    if single_crop:
+        x1, y1, x2, y2 = 0, 0, int(img.shape[1]), int(img.shape[0])
+    else:
+        ds_hop = RipenessPredictor.find_candidate_bboxes(img)
+        if not ds_hop:
             raise ValueError("Không phát hiện được vùng phân tích hợp lệ")
-        so_vung = len(ds_kq)
-        kq_chin = ds_kq[0]
-        anh_crop = kq_chin["crop"]
-        mask_qua = kq_chin["mask"]
-        anh_tach_nen = kq_chin["segmented"]
+        so_vung = len(ds_hop)
+        x1, y1, x2, y2 = ds_hop[0]
+    orig_w = max(1, int(x2 - x1))
+    anh_crop = resize_anh(img[y1:y2, x1:x2], max_size=320)
+    mask_qua = phan_doan_hybrid_or_grabcut(anh_crop)
+    anh_tach_nen = (
+        cv2.bitwise_and(anh_crop, anh_crop, mask=mask_qua)
+        if np.any(mask_qua)
+        else np.zeros_like(anh_crop)
+    )
+
+    # Bước 2: Phân loại độ chín trên mask chung
+    if ripeness_predictor is not None:
+        kq_chin = ripeness_predictor.predict_with_mask(anh_crop, mask_qua)
         do_chin_kha_dung = True
         ten_model_chin = ripeness_predictor.model_name
-        x1, _, x2, _ = kq_chin.get("bbox", (0, 0, img.shape[1], img.shape[0]))
-        orig_w = max(1, int(x2 - x1))
     else:
         canh_bao.append("Chưa có mô hình phân loại độ chín (ripeness_best_model.joblib).")
-        anh_crop = resize_anh(img, max_size=320)
-        orig_w = max(1, int(img.shape[1]))
-        mask_qua = phan_doan_hybrid_or_grabcut(anh_crop)
-        anh_tach_nen = (
-            cv2.bitwise_and(anh_crop, anh_crop, mask=mask_qua)
-            if np.any(mask_qua)
-            else np.zeros_like(anh_crop)
-        )
         dt_tam = (
             extract_features_from_image_and_mask(anh_crop, mask_qua)
             if np.any(mask_qua)

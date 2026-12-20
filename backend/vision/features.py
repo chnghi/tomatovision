@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import threading
+
 import cv2
 import numpy as np
+
+_GRABCUT_LOCK = threading.Lock()
 
 from backend.vision.segmentation import (
     lam_sach_mask,
@@ -125,13 +129,14 @@ def phan_doan_hybrid_or_grabcut(
     co_fg = np.any((gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD))
     co_bg = np.any((gc_mask == cv2.GC_BGD) | (gc_mask == cv2.GC_PR_BGD))
     if co_fg and co_bg:
-        # Cố định RNG để GrabCut cho kết quả ổn định qua nhiều lần chạy
-        cv2.setRNGSeed(42)
+        # Cố định RNG và khóa luồng để GrabCut ổn định khi có nhiều request song song
         bgd_model = np.zeros((1, 65), np.float64)
         fgd_model = np.zeros((1, 65), np.float64)
-        cv2.grabCut(
-            anh_nho, gc_mask, None, bgd_model, fgd_model, iters, cv2.GC_INIT_WITH_MASK
-        )
+        with _GRABCUT_LOCK:
+            cv2.setRNGSeed(42)
+            cv2.grabCut(
+                anh_nho, gc_mask, None, bgd_model, fgd_model, iters, cv2.GC_INIT_WITH_MASK
+            )
         kq = np.where(
             (gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD), 255, 0
         ).astype(np.uint8)

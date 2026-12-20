@@ -65,14 +65,18 @@ class RipenessPredictor:
         return None
 
     def predict_crop(self, img: np.ndarray, return_visuals: bool = False) -> dict[str, Any]:
-        t0 = perf_counter()
         anh = self.preprocess_crop(img)
         mask = (
             phan_doan_hybrid_or_grabcut(anh)
             if self.use_grabcut
             else phan_doan_hybrid_or(anh)
         )
+        return self.predict_with_mask(anh, mask, return_visuals=return_visuals)
 
+    def predict_with_mask(
+        self, anh: np.ndarray, mask: np.ndarray, return_visuals: bool = False
+    ) -> dict[str, Any]:
+        t0 = perf_counter()
         if not np.any(mask):
             tg = (perf_counter() - t0) * 1000.0
             kq: dict[str, Any] = {

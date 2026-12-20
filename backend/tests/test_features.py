@@ -46,6 +46,8 @@ def test_circular_hue_wraparound_red():
     hsv[:, :, 2] = 200
     import cv2
 
+    from backend.vision.features import phan_doan_hybrid_or_grabcut
+
     img = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR)
     feats = extract_features_from_image_and_mask(img, mask)
     # Circular mean should be near 0 deg (or 360 deg), NOT 180 deg (cyan)
@@ -72,3 +74,18 @@ def test_hybrid_or_runs_on_synthetic_crop():
     assert mask.shape == img.shape[:2]
     assert mask.dtype == np.uint8
     assert np.count_nonzero(mask) > 0
+
+
+def test_hybrid_or_grabcut_thread_safe():
+    from concurrent.futures import ThreadPoolExecutor
+
+    import cv2
+
+    from backend.vision.features import phan_doan_hybrid_or_grabcut
+
+    img = np.full((120, 120, 3), (220, 220, 220), dtype=np.uint8)
+    cv2.circle(img, (60, 60), 35, (20, 40, 200), -1)
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        masks = list(ex.map(lambda _: phan_doan_hybrid_or_grabcut(img), range(4)))
+    for m in masks[1:]:
+        assert np.array_equal(masks[0], m)

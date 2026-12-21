@@ -1,5 +1,7 @@
 # TomatoVision Dataset
 
+> **Phạm vi:** Các dataset ảnh tĩnh và Quality Grading bên dưới là nguồn nghiên cứu lịch sử. Mô hình chất lượng EfficientNet-B0 triển khai dùng dữ liệu crop từ video tự thu thập; 13 video Train (1.281 crops), 2 video Val (327 crops), không có tập Test độc lập. Laboro dùng cho phân đoạn và độ chín. Các dataset và checkpoint không có trong Git.
+
 ## Data Sources
 
 1. [Laboro Tomato](https://github.com/laboroai/LaboroTomato)

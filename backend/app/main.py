@@ -1,90 +1,182 @@
 from __future__ import annotations
 
 import base64
-import math
-from functools import lru_cache
+import json
+from contextlib import asynccontextmanager
+from pathlib import Path
+from time import perf_counter
+from typing import Any
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
-from backend.vision.pipeline import phan_tich
-from backend.vision.quality import DEFAULT_QUALITY_MODEL_PATH, QualityPredictor
-from backend.vision.ripeness import DEFAULT_MODEL_PATH, RipenessPredictor
+from backend.vision.deep_quality import (
+    DEFAULT_DEEP_QUALITY_PATH,
+    du_doan_chat_luong_deep,
+)
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH, phan_doan_deep
+from backend.vision.defects import khu_choi_inpaint
+from backend.vision.pipeline import _du_doan_do_chin_tu_mask, nap_cac_mo_hinh
+from backend.vision.preprocess import resize_anh
+from backend.vision.ripeness import DEFAULT_MODEL_PATH
 
-app = FastAPI(title="TomatoVision API", version="0.3.0")
-
-
-@lru_cache(maxsize=1)
-def get_predictor() -> RipenessPredictor | None:
-    if not DEFAULT_MODEL_PATH.exists():
-        return None
-    return RipenessPredictor(DEFAULT_MODEL_PATH)
-
-
-@lru_cache(maxsize=1)
-def get_quality_predictor() -> QualityPredictor | None:
-    if not DEFAULT_QUALITY_MODEL_PATH.exists():
-        return None
-    return QualityPredictor(DEFAULT_QUALITY_MODEL_PATH)
+_MODELS: dict[str, Any] = {}
 
 
-def _encode_png_data_url(anh: np.ndarray) -> str:
-    ok, bo_dem = cv2.imencode(".png", anh)
-    if not ok:
-        raise ValueError("Failed to encode image")
-    ma_b64 = base64.b64encode(bo_dem.tobytes()).decode("ascii")
-    return f"data:image/png;base64,{ma_b64}"
+def _lay_models() -> dict[str, Any]:
+    if not _MODELS:
+        _MODELS.update(nap_cac_mo_hinh())
+    return _MODELS
 
 
-@app.get("/")
-def trang_chu():
-    return {"message": "TomatoVision API"}
+def _du_mo_hinh() -> bool:
+    return (
+        DEFAULT_MODEL_PATH.exists()
+        and DEFAULT_DEEP_QUALITY_PATH.exists()
+        and DEFAULT_YOLO_SEG_PATH.exists()
+    )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if _du_mo_hinh():
+        _lay_models()
+    yield
+
+
+app = FastAPI(title="TomatoVision API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/api/v1/health")
 def kiem_tra():
     return {
         "status": "ok",
-        "model_ready": DEFAULT_MODEL_PATH.exists(),
-        "quality_model_ready": DEFAULT_QUALITY_MODEL_PATH.exists(),
+        "model_ready": _du_mo_hinh(),
     }
 
 
-@app.post("/api/v1/analyze")
-async def analyze_tomato(
-    file: UploadFile = File(...),
-    single_crop: bool = Form(True),
-    px_per_cm: float | None = Form(None),
-):
-    if px_per_cm is not None and (not math.isfinite(px_per_cm) or px_per_cm <= 0):
-        raise HTTPException(
-            status_code=400, detail="px_per_cm must be a positive finite number"
-        )
+def _phan_tich_frame_nhanh(
+    anh_goc: np.ndarray,
+    cac_mh: dict[str, Any],
+) -> dict[str, Any]:
+    t0 = perf_counter()
+    anh = resize_anh(anh_goc, max_size=320)
+    mask = phan_doan_deep(anh)
 
-    du_lieu = await file.read()
-    if not du_lieu:
-        raise HTTPException(status_code=400, detail="Empty file uploaded")
+    if not np.any(mask):
+        tong_ms = round((perf_counter() - t0) * 1000.0, 1)
+        return {
+            "do_chin": "UNCERTAIN",
+            "do_tin_cay_chin": 0.0,
+            "chat_luong": "UNCERTAIN",
+            "do_tin_cay_cl": 0.0,
+            "bbox": None,
+            "tong_ms": tong_ms,
+            "fps": round(1000.0 / max(tong_ms, 1.0), 1),
+        }
 
-    mang = np.frombuffer(du_lieu, dtype=np.uint8)
-    anh = cv2.imdecode(mang, cv2.IMREAD_COLOR)
-    if anh is None:
-        raise HTTPException(status_code=400, detail="Invalid or corrupted image file")
+    cao, rong = mask.shape
+    x, y, bw, bh = cv2.boundingRect(np.where(mask > 0, 255, 0).astype(np.uint8))
+    bbox = [
+        round(x / rong, 4),
+        round(y / cao, 4),
+        round(bw / rong, 4),
+        round(bh / cao, 4),
+    ]
+
+    anh_sach = khu_choi_inpaint(anh, mask)
+    kq_chin = _du_doan_do_chin_tu_mask(anh, mask, cac_mh["ripeness"], anh_sach=anh_sach)
+    kq_cl = du_doan_chat_luong_deep(
+        anh, mask, model_bundle=cac_mh.get("deep_quality")
+    )
+
+    xs_cl = kq_cl.get("xac_suat", {})
+    print(
+        f"[RT] do_chin={kq_chin['nhan']} | "
+        f"cl_model={kq_cl.get('nhan_goc', kq_cl['nhan'])} "
+        f"(fresh={xs_cl.get('Fresh', 0):.2f}, rotten={xs_cl.get('Rotten', 0):.2f}) | "
+        f"nguon={kq_cl.get('nguon_quyet_dinh', 'deep_model')}"
+    )
+
+    tong_ms = round((perf_counter() - t0) * 1000.0, 1)
+    return {
+        "do_chin": kq_chin["nhan"],
+        "do_tin_cay_chin": kq_chin["do_tin_cay"],
+        "chat_luong": kq_cl["nhan"],
+        "do_tin_cay_cl": kq_cl["do_tin_cay"],
+        "bbox": bbox,
+        "tong_ms": tong_ms,
+        "fps": round(1000.0 / max(tong_ms, 1.0), 1),
+    }
+
+
+@app.websocket("/ws/realtime")
+async def ws_realtime(ws: WebSocket):
+    await ws.accept()
+    try:
+        cac_mh = _lay_models()
+    except FileNotFoundError:
+        await ws.send_json({"error": "Thiếu file model"})
+        await ws.close()
+        return
 
     try:
-        kq = phan_tich(
-            anh,
-            single_crop=single_crop,
-            px_per_cm=px_per_cm,
-            ripeness_predictor=get_predictor(),
-            quality_predictor=get_quality_predictor(),
-        )
-    except ValueError as err:
-        raise HTTPException(status_code=422, detail=str(err)) from err
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                break
 
-    anh_trung_gian = kq.pop("visuals_raw")
-    kq["visuals"] = {
-        ten: _encode_png_data_url(anh_item)
-        for ten, anh_item in anh_trung_gian.items()
-    }
-    return kq
+            du_lieu: bytes | None = msg.get("bytes")
+            if du_lieu is None and msg.get("text"):
+                try:
+                    payload = json.loads(msg["text"])
+                    chuoi = str(payload.get("image", ""))
+                    if "," in chuoi:
+                        chuoi = chuoi.split(",", 1)[1]
+                    du_lieu = base64.b64decode(chuoi) if chuoi else b""
+                except Exception:
+                    du_lieu = b""
+
+            if not du_lieu:
+                await ws.send_json(
+                    {
+                        "do_chin": "UNCERTAIN",
+                        "do_tin_cay_chin": 0.0,
+                        "chat_luong": "UNCERTAIN",
+                        "do_tin_cay_cl": 0.0,
+                        "bbox": None,
+                        "tong_ms": 0.0,
+                        "fps": 0.0,
+                    }
+                )
+                continue
+
+            anh = cv2.imdecode(np.frombuffer(du_lieu, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if anh is None:
+                await ws.send_json({"error": "Không đọc được khung hình"})
+                continue
+
+            kq = _phan_tich_frame_nhanh(anh, cac_mh)
+            await ws.send_json(kq)
+    except WebSocketDisconnect:
+        pass
+
+
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend/dist"
+if _FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIST), html=True), name="frontend")
+else:
+    @app.get("/")
+    def trang_chu():
+        return {"message": "TomatoVision API"}

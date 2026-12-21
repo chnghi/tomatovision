@@ -1,7 +1,0 @@
-﻿module,bai_toan,nguon_du_lieu,split,dieu_kien,mo_hinh,metric_chinh,gia_tri,ghi_chu
-TV-02,Phân đoạn trái cà chua,Laboro Tomato,Chưa có,Chưa có tệp JSON tổng hợp chuẩn,Chưa có,IoU / Dice,Chưa có số liệu,Thiếu reports/segmentation_metrics.json
-TV-04,Kích thước và hình dạng 2D,Tomato Fruits / Mask chuẩn,Chưa có,Chưa hiệu chuẩn cm,Chưa có,Circularity / Eccentricity / Solidity,Chưa có số liệu,Thiếu reports/geometry_metrics.json
-TV-05,Phân loại độ chín (3 lớp),Laboro Tomato,Chưa có,Chưa có tệp JSON tổng hợp chuẩn,Chưa có,Accuracy / Macro-F1,Chưa có số liệu,Thiếu reports/ripeness_metrics.json
-TV-07,Khoanh vùng nghi ngờ khuyết tật,Quality Grading - Original (single-fruit filtered),"val (định tính, không có GT mask)","mask=lab, max_size=320",HSV/Lab + Laplacian cục bộ,Tỷ lệ nghi ngờ trung vị Fresh vs Rotten,16.82% vs 46.25%,Không có mask lỗi chuẩn nên không tính IoU/Dice vùng lỗi
-TV-08,Phân loại chất lượng (Fresh/Rotten),Quality Grading - Original (single-fruit filtered),val (n=166),"seed=42, split=data/splits/quality_split.csv",SVM_RBF_C3.0_cw-none_color_texture,Accuracy / Macro-F1 / Recall Rotten,93.98% / 90.75% / 76.32%,Chọn mô hình trên Validation (44 đặc trưng)
-TV-08,Phân loại chất lượng (Fresh/Rotten),Quality Grading - Original (single-fruit filtered),test (n=168),"seed=42, khóa mô hình từ Val",SVM_RBF_C3.0_cw-none_color_texture,Accuracy / Macro-F1 / Recall Rotten,95.83% / 93.32% / 85.29%,Sai 7/168 mẫu; thời gian TB 22.13 ms/ảnh

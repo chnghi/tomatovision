@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.vision.ripeness import DEFAULT_MODEL_PATH
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH
+from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH
 
 client = TestClient(app)
 
@@ -12,7 +14,11 @@ client = TestClient(app)
 def test_trang_chu():
     res = client.get("/")
     assert res.status_code == 200
-    assert res.json()["message"] == "TomatoVision API"
+    ctype = res.headers.get("content-type", "")
+    if "application/json" in ctype:
+        assert res.json()["message"] == "TomatoVision API"
+    else:
+        assert "TomatoVision" in res.text
 
 
 def test_kiem_tra():
@@ -21,94 +27,25 @@ def test_kiem_tra():
     assert res.json()["status"] == "ok"
 
 
-def test_anh_loi():
-    bad = client.post(
-        "/api/v1/analyze",
-        files={"file": ("bad.jpg", b"not-an-image", "image/jpeg")},
-    )
-    assert bad.status_code == 400
-
-
-def test_anh_hop_le():
-    if not DEFAULT_MODEL_PATH.exists():
+def test_ws_realtime():
+    if not all(p.exists() for p in (DEFAULT_MODEL_PATH, DEFAULT_YOLO_SEG_PATH, DEFAULT_DEEP_QUALITY_PATH)):
         pytest.skip("Chua co model")
 
-    img = np.zeros((100, 100, 3), dtype=np.uint8)
+    img = np.zeros((120, 120, 3), dtype=np.uint8)
     img[:, :] = (20, 20, 20)
-    img[20:80, 20:80] = (10, 10, 220)
-
-    ok, buf = cv2.imencode(".png", img)
+    img[20:100, 20:100] = (15, 20, 210)
+    ok, buf = cv2.imencode(".jpg", img)
     assert ok
 
-    res = client.post(
-        "/api/v1/analyze",
-        files={"file": ("tomato.png", buf.tobytes(), "image/png")},
-        data={"single_crop": "true"},
-    )
+    with client.websocket_connect("/ws/realtime") as ws:
+        ws.send_bytes(buf.tobytes())
+        d = ws.receive_json()
+        assert d["do_chin"] in ("UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN")
+        assert d["chat_luong"] in ("Fresh", "Rotten", "UNCERTAIN")
+        assert "fps" in d and "tong_ms" in d
+        assert d["bbox"] is None or len(d["bbox"]) == 4
 
-    assert res.status_code == 200
-    data = res.json()
-
-    assert data["label"] in (
-        "UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN"
-    )
-    assert "visuals" in data and "mask" in data["visuals"]
-    assert "geometry" in data["visuals"]
-    assert "geometry" in data
-    assert data["geometry"]["calibrated"] is False
-    assert data["geometry"]["area_cm2"] is None
-
-
-def test_anh_kem_hieu_chuan_cm():
-    if not DEFAULT_MODEL_PATH.exists():
-        pytest.skip("Chua co model")
-
-    img = np.zeros((100, 100, 3), dtype=np.uint8)
-    img[:, :] = (20, 20, 20)
-    cv2.circle(img, (50, 50), 30, (10, 10, 220), -1)
-
-    ok, buf = cv2.imencode(".png", img)
-    assert ok
-
-    res = client.post(
-        "/api/v1/analyze",
-        files={"file": ("tomato.png", buf.tobytes(), "image/png")},
-        data={"single_crop": "true", "px_per_cm": "10.0"},
-    )
-    assert res.status_code == 200
-    geom = res.json()["geometry"]
-    assert geom["calibrated"] is True
-    assert geom["unit_length"] == "cm"
-    assert geom["equivalent_diameter_cm"] is not None
-
-    bad_cal = client.post(
-        "/api/v1/analyze",
-        files={"file": ("tomato.png", buf.tobytes(), "image/png")},
-        data={"single_crop": "true", "px_per_cm": "-2"},
-    )
-    assert bad_cal.status_code == 400
-
-
-def test_hieu_chuan_cm_khi_anh_bi_resize():
-    if not DEFAULT_MODEL_PATH.exists():
-        pytest.skip("Chua co model")
-
-    # 640x640 se bi resize xuong 320x320 (scale = 0.5)
-    img = np.zeros((640, 640, 3), dtype=np.uint8)
-    img[:, :] = (20, 20, 20)
-    cv2.circle(img, (320, 320), 160, (10, 10, 220), -1)  # D_orig = 320 px
-
-    ok, buf = cv2.imencode(".png", img)
-    assert ok
-
-    # 32 px/cm tren anh goc => D = 320 / 32 = 10.0 cm
-    res = client.post(
-        "/api/v1/analyze",
-        files={"file": ("tomato_640.png", buf.tobytes(), "image/png")},
-        data={"single_crop": "true", "px_per_cm": "32.0"},
-    )
-    assert res.status_code == 200
-    geom = res.json()["geometry"]
-    assert geom["calibrated"] is True
-    assert geom["px_per_cm"] == 32.0
-    assert np.isclose(geom["equivalent_diameter_cm"], 10.0, rtol=0.08)
+        ws.send_bytes(b"")
+        d_rong = ws.receive_json()
+        assert d_rong["do_chin"] == "UNCERTAIN"
+        assert d_rong["bbox"] is None

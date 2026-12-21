@@ -25,6 +25,7 @@ Thumbs.db
 
 # Datasets
 data/*
+raw_videos/
 !data/README.md
 !data/external/
 data/external/*
@@ -75,3 +76,6 @@ tmp/
 # Intermediate reports
 reports/quality_auto/
 reports/quality_grid/
+
+# Training runs (local)
+runs/

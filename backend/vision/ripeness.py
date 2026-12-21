@@ -8,6 +8,7 @@ import cv2
 import joblib
 import numpy as np
 
+from backend.vision.defects import khu_choi_inpaint
 from backend.vision.features import (
     extract_features_from_image_and_mask,
     phan_doan_hybrid_or,
@@ -19,15 +20,33 @@ from backend.vision.segmentation import lam_sach_mask, phan_doan_hsv
 DEFAULT_MODEL_PATH = (
     Path(__file__).resolve().parents[2] / "models/ripeness_best_model.joblib"
 )
+_CACHE_RIPENESS: dict[str, dict[str, Any]] = {}
+
+
+def toi_uu_suy_luan_don_le(mo_hinh: Any) -> Any:
+    if hasattr(mo_hinh, "n_jobs"):
+        mo_hinh.set_params(n_jobs=1)
+    if hasattr(mo_hinh, "named_steps"):
+        for step in mo_hinh.named_steps.values():
+            toi_uu_suy_luan_don_le(step)
+    if hasattr(mo_hinh, "estimators_"):
+        for est in mo_hinh.estimators_:
+            toi_uu_suy_luan_don_le(est)
+    return mo_hinh
 
 
 class RipenessPredictor:
     def __init__(
         self,
         model_path: str | Path = DEFAULT_MODEL_PATH,
-        confidence_threshold: float = 0.55,
+        confidence_threshold: float = 0.38,
     ) -> None:
-        goi: dict[str, Any] = joblib.load(model_path)
+        key = str(Path(model_path).resolve())
+        if key not in _CACHE_RIPENESS:
+            goi_nap = joblib.load(model_path)
+            toi_uu_suy_luan_don_le(goi_nap["model"])
+            _CACHE_RIPENESS[key] = goi_nap
+        goi = _CACHE_RIPENESS[key]
         self.pipeline = goi["model"]
         self.model_name: str = goi["model_name"]
         self.feature_columns: list[str] = list(goi["feature_columns"])
@@ -92,14 +111,15 @@ class RipenessPredictor:
                 kq["segmented"] = np.zeros_like(anh)
             return kq
 
-        dac_trung = extract_features_from_image_and_mask(anh, mask)
+        anh_sach = khu_choi_inpaint(anh, mask)
+        dac_trung = extract_features_from_image_and_mask(anh_sach, mask)
         vector_dt = np.array(
             [[dac_trung[c] for c in self.feature_columns]],
             dtype=np.float64,
         )
-        nhan_goc = str(self.pipeline.predict(vector_dt)[0])
         mang_xs = self.pipeline.predict_proba(vector_dt)[0]
         ds_lop = list(self.pipeline.classes_)
+        nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
         xac_suat = {
             str(lop): float(mang_xs[ds_lop.index(lop)]) for lop in self.classes
         }

@@ -1,208 +1,104 @@
-# 🍅 TomatoVision
-**Tomato Quality Assessment and Classification System**
+# TomatoVision
 
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-Computer_Vision-5C3EE8?logo=opencv&logoColor=white)
-![Scikit-learn](https://img.shields.io/badge/Scikit--learn-Machine_Learning-F7931E?logo=scikitlearn&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-![Status](https://img.shields.io/badge/Status-Integrated-brightgreen)
+Hệ thống phân tích và đánh giá chất lượng trái cà chua kết hợp Học sâu (Deep Learning) và Học máy truyền thống để nhận dạng độ chín và chất lượng bề mặt từng trái cà chua qua camera thời gian thực.
 
-## Overview
-
-TomatoVision is a full-stack computer vision application designed to assess and classify the external quality of tomatoes using classical digital image processing techniques and supervised machine learning (SVM & ensemble models).
-
-The system combines a React + TypeScript web interface with a FastAPI backend and a modular computer vision pipeline. It analyzes four key external criteria from uploaded or camera-captured tomato images:
-1. **Ripeness Classification:** Unripe, Semi-ripe, Ripe (with `UNCERTAIN` fallback when confidence or image quality is insufficient).
-2. **2D Size & Geometry Analysis:** Projected area, perimeter, equivalent diameter, major/minor axes via ellipse fitting, circularity, eccentricity, and solidity (in pixels, or `cm`/`cm²` when calibrated with `px_per_cm`).
-3. **Surface Defect Localization:** Local HSV/Lab anomaly detection with glare filtering to highlight suspected defect regions and estimate projected defect ratio (%).
-4. **Surface Quality Classification:** Fresh vs. Rotten classification using color, GLCM, LBP, and surface roughness features.
-
-This project is developed as part of a university Digital Image Processing course.
-
-## Implemented Features
-
-### Image Processing & Segmentation
-- [x] Image acquisition from datasets, local file upload, phone camera (`capture="environment"`), and live webcam (`getUserMedia`)
-- [x] Image resizing with aspect-ratio preservation and resize-scale tracking
-- [x] Image denoising (Gaussian, Median) and optional CLAHE contrast enhancement
-- [x] Color space conversion (RGB, HSV, CIELAB)
-- [x] Tomato segmentation (HSV/Lab thresholding, Otsu, Watershed, Hybrid OR + GrabCut)
-- [x] Morphological operations (Opening, Closing, Hole Filling) and contour extraction
-
-### Quality Assessment & Machine Learning
-- [x] 3-class ripeness classification (`UNRIPE`, `SEMI_RIPE`, `RIPE`) with 69 color + shape features
-- [x] 2D size & shape analysis (`area_px`, `perimeter_px`, `equivalent_diameter_px`, `major/minor_axis_px`, `circularity`, `eccentricity`, `solidity`) with optional `px_per_cm` calibration
-- [x] Suspected surface defect region masking and overlay visualization
-- [x] Fresh / Rotten surface quality classification using GLCM, LBP, color, and defect features
-
-### Web Application & Engineering
-- [x] Responsive React + TypeScript + Tailwind CSS user interface
-- [x] Phone camera capture over local Wi-Fi (`host: true`) and live webcam preview
-- [x] FastAPI REST API with Swagger UI (`/docs`)
-- [x] Intermediate step visualizations (original, mask, segmented, geometry overlay, defect mask, defect overlay)
-- [x] Automated backend unit & integration test suite (`pytest`) and frontend checks (`eslint`, `tsc`, `vite build`)
-- [x] Continuous Integration with GitHub Actions
-
-## System Architecture
+## Kiến trúc hệ thống
 
 ```mermaid
 flowchart TD
-    U["User / Phone Camera / Image Upload"] --> FE["Frontend - React + TypeScript"]
-    FE <-->|REST API| BE["Backend - FastAPI"]
-    BE --> PL["Vision Pipeline (pipeline.py)"]
-    PL --> P["Preprocessing & Segmentation"]
-    P --> R["Ripeness Classification (ripeness.py)"]
-    P --> G["2D Geometry Analysis (geometry.py)"]
-    P --> D["Defect Detection (defects.py)"]
-    D --> Q["Surface Quality SVM (quality.py)"]
-
-    R --> OUT["JSON Results & Base64 Visuals"]
-    G --> OUT
-    D --> OUT
-    Q --> OUT
-    OUT --> FE
-
-    DS["Manifest & Splits (data/splits)"] --> TR["Offline Training & Evaluation (scripts/)"]
-    TR --> ML["Saved Models (models/*.joblib)"]
-    ML --> R
-    ML --> Q
+    U["Người dùng (Camera trực tiếp)"] --> FE["Frontend (React + TypeScript + Vite)"]
+    FE <-->|WebSocket| BE["Backend (FastAPI + Uvicorn)"]
+    BE --> PRE["Tiền xử lý ảnh (resize)"]
+    PRE --> SEG["Phân đoạn trái cà chua (YOLO11n-seg-tomato)"]
+    SEG --> INP["Khử phản quang (INPAINT_TELEA)"]
+    INP --> FEAT["Trích xuất 69 đặc trưng màu & hình thái"]
+    FEAT --> RIP["Phân loại độ chín (SoftVotingTop3)"]
+    SEG --> CROP["Cắt crop che nền đen (224x224, padding 0.08)"]
+    CROP --> QUA["Phân loại chất lượng Fresh/Rotten (EfficientNet-B0)"]
+    RIP --> OUT["Tổng hợp ổn định 10 khung hình"]
+    QUA --> OUT
 ```
 
-## Technology Stack
+## Pipeline xử lý chính thức
 
-| Layer | Technologies |
-|---|---|
-| **Frontend** | React, TypeScript, Vite, Tailwind CSS |
-| **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic |
-| **Vision & ML** | OpenCV, NumPy, Scikit-image, Scikit-learn, Joblib, Pandas, Matplotlib |
-| **Testing & CI** | Pytest, HTTPX, ESLint, TypeScript (`tsc`), GitHub Actions |
+1. **Phân đoạn đối tượng (`backend/vision/deep_seg.py`)**: Sử dụng `models/yolo11n-seg-tomato.pt` (fine-tuned 1 lớp `0: tomato`, `imgsz=320`, `conf=0.20`) chọn mask hợp lệ lớn nhất để xử lý một trái mỗi lượt.
+2. **Phân loại độ chín (`backend/vision/ripeness.py`, `backend/vision/features.py`)**: Trích xuất 69 đặc trưng màu sắc (RGB, HSV, CIELAB, tỷ lệ màu đỏ/xanh/vàng-cam, histogram) và hình dạng trên mask để dự đoán 3 lớp `UNRIPE`, `SEMI_RIPE`, `RIPE` bằng mô hình `SoftVotingTop3` (`ExtraTrees + HistGradientBoosting + SVM`).
+3. **Phân loại chất lượng bề mặt (`backend/vision/deep_quality.py`)**: Che nền đen theo mask (`mask == 0 -> 0`), cắt crop kèm padding `0.08`, resize `224x224` và phân loại `Fresh` / `Rotten` bằng `EfficientNet-B0` (`models/quality_deep_best.pt`).
+4. **Quét camera thời gian thực (`/ws/realtime`)**: Frontend gửi khung hình qua WebSocket, tổng hợp kết quả ổn định qua cửa sổ 10 khung hình (bỏ phiếu đa số độ chín, ngưỡng `>= 4/10` khung hình `Rotten` và làm mượt khung bao bằng EMA).
+5. **Hàm xử lý ảnh đơn (`backend/vision/pipeline.py`, `geometry.py`)**: Giữ lại phục vụ kiểm thử và tái lập thực nghiệm khoa học.
 
-## Datasets
+## Vị trí các model cần có (không đẩy lên GitHub)
 
-The project uses three publicly available research datasets (raw images are not committed to Git):
+Đặt đủ 3 file sau vào thư mục `models/` (các file checkpoint `.pt`/`.joblib` được loại trừ khỏi GitHub qua `.gitignore`; thành viên nhóm nhận trực tiếp gói checkpoint từ Google Drive nội bộ của nhóm hoặc chạy các script tái tạo `scripts/finetune_yolo_seg.py`, `scripts/train_ripeness.py`, `scripts/finetune_efficientnet.py`):
+- `models/yolo11n-seg-tomato.pt` (~5.9 MB) — Phân đoạn trái cà chua (`0: tomato`, fine-tuned từ `yolo11n-seg.pt`)
+- `models/ripeness_best_model.joblib` (~90.9 MB) — Phân loại độ chín (`SoftVotingTop3`)
+- `models/quality_deep_best.pt` (~15.6 MB) — Phân loại chất lượng (`EfficientNet-B0`)
 
-| Dataset | Purpose |
-|---|---|
-| [Tomato Fruits Dataset](https://data.mendeley.com/datasets/x4s2jz55dx/1) | Preprocessing, segmentation, and 2D geometry experiments |
-| [Laboro Tomato](https://github.com/laboroai/LaboroTomato) | Segmentation evaluation (Polygon masks) and 3-class ripeness training/evaluation |
-| [Tomato Maturity Detection and Quality Grading](https://data.mendeley.com/datasets/s42kpg8h37/1) | Fresh/Rotten surface quality training/evaluation and supplementary checks |
+## Hướng dẫn cài đặt và chạy
 
-See [data/README.md](data/README.md) and [reports/dataset_summary.md](reports/dataset_summary.md) for manifest details and split protocols.
+### 1. Backend (Python 3.11+)
 
-## Project Structure
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
+```
 
-```text
-tomatovision/
-├── backend/
-│   ├── app/
-│   │   └── main.py                  # FastAPI endpoints (/, /api/v1/health, /api/v1/analyze)
-│   ├── vision/
-│   │   ├── preprocess.py            # Resizing, denoising, CLAHE, glare helpers
-│   │   ├── segmentation.py          # HSV/Lab/Otsu/Watershed segmentation & morphology
-│   │   ├── features.py              # 69-dim ripeness color+shape features & GrabCut mask
-│   │   ├── geometry.py              # 2D size, ellipse fitting, shape metrics & overlay
-│   │   ├── ripeness.py              # RipenessPredictor (3-class + UNCERTAIN)
-│   │   ├── defects.py               # Suspected surface defect localization & ratio
-│   │   ├── quality.py               # GLCM/LBP/roughness features & QualityPredictor
-│   │   ├── metrics.py               # IoU, Dice, and segmentation metrics
-│   │   └── pipeline.py              # End-to-end orchestration (phan_tich)
-│   ├── tests/                       # Unit and integration tests (pytest)
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── AnhDauVao.tsx        # Upload, phone camera capture, live webcam, px/cm input
-│   │   │   ├── KetQuaDoChin.tsx     # Ripeness label, probabilities & color features
-│   │   │   ├── KetQuaHinhHoc.tsx    # 2D geometry overlay & size/shape metrics
-│   │   │   ├── KetQuaBeMat.tsx      # Surface quality & suspected defect summary
-│   │   │   └── CacBuocXuLy.tsx      # Intermediate image processing steps gallery
-│   │   ├── services/
-│   │   │   └── api.ts               # Typed API client for FastAPI
-│   │   └── App.tsx
-│   ├── package.json
-│   └── vite.config.ts               # LAN host enabled & /api proxy to :8000
-│
-├── data/
-│   ├── splits/                      # Deterministic CSV manifests and splits
-│   └── README.md
-├── models/                          # Trained .joblib models (not committed)
-├── reports/                         # Evaluation metrics, summaries, and plots
-├── scripts/                         # Dataset prep, training, and evaluation scripts
-├── tasks/                           # plan.md and todo.md
-├── .github/workflows/ci.yml
-└── README.md
+Nếu dùng GPU NVIDIA CUDA (tùy chọn), cài `torch` và `torchvision` bản CUDA tương ứng từ PyTorch trước hoặc sau bước trên.
+
+Chạy server (phục vụ cả API và `frontend/dist` nếu đã build):
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+```
+
+### 2. Frontend (Node.js 24 (khuyến nghị))
+
+```powershell
+npm --prefix frontend install
+npm --prefix frontend run dev -- --host
+# Hoặc build bản production vào frontend/dist:
+npm --prefix frontend run build
 ```
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
+| Method / Protocol | Đường dẫn | Mô tả |
 |---|---|---|
-| `GET` | `/` | Root API status message |
-| `GET` | `/api/v1/health` | Backend health check (`status`, `model_ready`, `quality_model_ready`) |
-| `POST` | `/api/v1/analyze` | Multipart image upload (`file`, optional `single_crop`, optional `px_per_cm`) returning ripeness, 2D geometry, surface quality, warnings, and Base64 visuals |
+| `GET` | `/api/v1/health` | Kiểm tra trạng thái backend và đủ 3 tệp model cần thiết |
+| `WS` | `/ws/realtime` | Phân tích luồng khung hình camera thời gian thực |
 
-Interactive API documentation is available at `/docs` (Swagger UI) when the backend server is running.
+## Demo bằng điện thoại
 
-## Getting Started
-
-### 1. Backend Setup & Run
+Giữ backend cổng 8000 và frontend cổng 5173 chạy trong hai terminal riêng. Nếu cần HTTPS để cấp quyền camera trên điện thoại, mở terminal thứ ba:
 
 ```powershell
-cd tomatovision
-python -m pip install -r backend/requirements.txt
-python -m uvicorn backend.app.main:app --reload
+cloudflared tunnel --url http://127.0.0.1:5173
 ```
 
-Backend runs at `http://127.0.0.1:8000` (Swagger UI: `http://127.0.0.1:8000/docs`).
+Mở URL HTTPS được cấp trên điện thoại, cho phép camera và quét một trái mỗi lượt. Link tunnel tạm có thể đổi khi khởi động lại. Có thể kiểm tra `/api/v1/health` trước demo; `model_ready: true` nghĩa là đã có đủ ba tệp model.
 
-*(Optional)* If `models/quality.joblib` is not present locally and you have the dataset extracted under `data/`, train the surface quality model with:
+**Điều kiện khuyến nghị:** nền ít vật thể gây nhiễu, ánh sáng đều, hạn chế phản quang, trái nằm rõ trong khung hình. Khi đánh giá chất lượng, xoay nhẹ trái để quan sát các mặt; hệ thống chỉ đánh giá phần bề mặt camera thấy. Không đo diện tích khuyết tật, kích thước thực hoặc mức độ an toàn thực phẩm. Giá trị phần trăm cạnh nhãn là độ tin cậy phân loại của hệ thống, không phải tỷ lệ phần diện tích bị hư hỏng. Chỉ số FPS hiển thị được suy ra từ thời gian xử lý backend, không phải tốc độ toàn tuyến hay tốc độ camera.
 
-```powershell
-python -m scripts.train_quality
-```
+## Kết quả thực nghiệm chính
 
-### 2. Frontend Setup & Run
-
-```powershell
-cd tomatovision/frontend
-npm ci
-npm run dev
-```
-
-Frontend runs at `http://localhost:5173`. Because `server.host` is enabled in `vite.config.ts` and `/api` is proxied to `http://127.0.0.1:8000`, devices on the same Wi-Fi network can open `http://<your-computer-ip>:5173` and use **"Chụp bằng Camera"** directly from a phone.
-
-### 3. Running Tests & Checks
-
-```powershell
-# Backend tests
-cd tomatovision
-python -m pytest backend/tests -q
-
-# Frontend lint & production build
-cd frontend
-npm run lint
-npm run build
-```
-
-## Research Scope and Limitations
-
-- The system focuses on external quality assessment using 2D RGB images of a single tomato on a relatively simple background.
-- Physical size estimation (`cm` / `cm²`) is only computed when the user supplies a valid `px_per_cm` calibration factor on the same focal plane (automatically adjusted for internal image resizing).
-- Surface defect analysis highlights visually abnormal regions on the visible side of the fruit; projected defect ratios do not represent the entire 3D fruit surface.
-- Internal quality characteristics and food safety are outside the scope of this project.
-
-## Development Team
-
-| Member | Primary Responsibilities |
+| Phạm vi | Kết quả |
 |---|---|
-| **Chau Huu Nghi** | Dataset preparation, preprocessing, segmentation, morphology, ripeness baseline |
-| **Tran Huu Loc** | 2D geometry & calibration (`TV-04`), ripeness features/integration (`TV-05`), React input/camera/ripeness/geometry UI (`TV-06`) |
-| **Le Ba Tam** | Surface defect localization (`TV-07`), texture & quality SVM (`TV-08`), surface UI, evaluation & integration testing (`TV-09`) |
+| Phân đoạn fine-tuned trên Laboro Test (1.996 crops) | IoU mean 0.7252; Dice mean 0.7873; mask rỗng 9.97% |
+| Độ chín end-to-end trên Laboro Test (1.996 crops) | Accuracy 82.97% toàn bộ; 92.31% trên 1.794 mẫu được chấp nhận; UNCERTAIN 10.12% |
+| Độ chín, đánh giá riêng mô hình trên mask chuẩn bị theo phương pháp cũ | Accuracy 94.74%; không phải accuracy toàn pipeline camera |
+| Chất lượng trên Val đã chuẩn bị (327 crops, 2 video) | Accuracy và Macro-F1 99.69% |
+| Chất lượng end-to-end trên 2 video Val (337 frames) | 336/337 đúng, Accuracy 99.70%; chưa có Test độc lập |
+| WebSocket sau tinh gọn (30 lượt JPEG 640px, quality 0.8, sau warm-up) | Median 207.96 ms; Mean 213.92 ms; P95 295.94 ms; 4.81 FPS quy đổi từ median |
 
-## Acknowledgements
+Không suy rộng kết quả trên hai video Val thành độ chính xác trên mọi trái mới. Chi tiết và giới hạn: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md). Các báo cáo ở giai đoạn trước được giữ làm bằng chứng nghiên cứu, không phải đặc tả ứng dụng hiện tại.
 
-This project uses publicly available research datasets and open-source technologies. All dataset credits belong to their respective authors and research institutions.
+## Kiểm thử
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend/tests -q
+npm --prefix frontend run lint
+npm --prefix frontend run build
+```
+
+Khi kiểm thử suy luận thực tế, cần các checkpoint và dữ liệu cục bộ tương ứng. Không đưa checkpoint, dataset, log train hay kết quả sinh tự động vào Git.

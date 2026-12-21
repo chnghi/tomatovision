@@ -1,235 +1,202 @@
-"""Pipeline tổng hợp phân tích trái cà chua (TV-03 / TV-09).
-
-Điều phối tuần tự các module độc lập trong `backend/vision/`:
-1. Tiền xử lý và phân đoạn vùng trái cà chua (preprocess / segmentation / features).
-2. Phân loại độ chín (ripeness.py) nếu có mô hình độ chín.
-3. Khoanh vùng nghi ngờ khuyết tật bề mặt (defects.py - TV-07).
-4. Trích đặc trưng kết cấu (GLCM, LBP, độ nhám) và phân loại chất lượng Fresh/Rotten
-   (quality.py - TV-08) nếu có mô hình chất lượng.
-
-Nguyên tắc an toàn:
-- Thiếu mô hình nào thì báo rõ `available = False` và ghi cảnh báo, không giả lập kết quả.
-- Không quy đổi kích thước sang cm/cm² khi chưa có hệ số hiệu chuẩn `px_per_cm`.
-- Mask vùng nghi ngờ khuyết tật luôn được tính trên cùng ảnh crop và mask quả.
-"""
-
 from __future__ import annotations
 
+import base64
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 
 import cv2
+import joblib
 import numpy as np
 
-from backend.vision.defects import CANH_BAO_MAC_DINH, vung_nghi_loi
-from backend.vision.features import (
-    extract_features_from_image_and_mask,
-    phan_doan_hybrid_or_grabcut,
+from backend.vision.deep_quality import (
+    DEFAULT_DEEP_QUALITY_PATH,
+    du_doan_chat_luong_deep,
+    nap_mo_hinh_chat_luong_deep,
 )
-from backend.vision.geometry import hinh_hoc, ve_hinh_hoc
-from backend.vision.preprocess import resize_anh
-from backend.vision.quality import (
-    CANH_BAO_CHAT_LUONG,
-    QualityPredictor,
-    dac_trung_be_mat,
-)
-from backend.vision.ripeness import RipenessPredictor
-
-DS_DAC_TRUNG_DO_CHIN = (
-    "red_ratio",
-    "green_ratio",
-    "yellow_orange_ratio",
-    "lab_a_mean",
-    "hsv_h_circular_mean_deg",
-    "circularity",
-    "solidity",
-    "area_ratio",
-)
-
-DS_DAC_TRUNG_BE_MAT = (
-    "glcm_d1_contrast",
-    "glcm_d1_homogeneity",
-    "glcm_d1_energy",
-    "glcm_d1_correlation",
-    "lbp_uniform_ratio",
-    "laplacian_std",
-    "defect_area_ratio",
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH, phan_doan_deep
+from backend.vision.defects import khu_choi_inpaint
+from backend.vision.features import extract_features_from_image_and_mask
+from backend.vision.geometry import phan_tich_hinh_hoc
+from backend.vision.preprocess import doc_anh, resize_anh
+from backend.vision.ripeness import (
+    DEFAULT_MODEL_PATH,
+    RipenessPredictor,
+    _CACHE_RIPENESS,
+    toi_uu_suy_luan_don_le,
 )
 
 
-def _lam_tron_dac_trung(
-    dac_trung: dict[str, float], danh_sach: tuple[str, ...]
-) -> dict[str, float]:
+def ma_hoa_png_base64(img: np.ndarray) -> str:
+    ok, bo_dem = cv2.imencode(".png", img)
+    if not ok:
+        raise ValueError("Không thể mã hóa ảnh PNG")
+    ma = base64.b64encode(bo_dem.tobytes()).decode("ascii")
+    return f"data:image/png;base64,{ma}"
+
+
+def nap_cac_mo_hinh(
+    ripeness_path: str | Path = DEFAULT_MODEL_PATH,
+    deep_quality_path: str | Path = DEFAULT_DEEP_QUALITY_PATH,
+) -> dict[str, Any]:
+    p_chin = Path(ripeness_path)
+    p_deep = Path(deep_quality_path)
+    if not p_chin.exists():
+        raise FileNotFoundError(f"Thiếu file model độ chín: {p_chin}")
+    if not p_deep.exists():
+        raise FileNotFoundError(f"Thiếu file model chất lượng: {p_deep}")
+    if not DEFAULT_YOLO_SEG_PATH.exists():
+        raise FileNotFoundError(f"Thiếu file model phân đoạn: {DEFAULT_YOLO_SEG_PATH}")
+    key_chin = str(p_chin.resolve())
+    if key_chin not in _CACHE_RIPENESS:
+        goi_nap = joblib.load(p_chin)
+        toi_uu_suy_luan_don_le(goi_nap["model"])
+        _CACHE_RIPENESS[key_chin] = goi_nap
     return {
-        k: round(float(dac_trung[k]), 4) for k in danh_sach if k in dac_trung
+        "ripeness": _CACHE_RIPENESS[key_chin],
+        "deep_quality": nap_mo_hinh_chat_luong_deep(p_deep),
     }
 
 
-def phan_tich(
-    img: np.ndarray,
-    single_crop: bool = True,
-    px_per_cm: float | None = None,
-    ripeness_predictor: RipenessPredictor | None = None,
-    quality_predictor: QualityPredictor | None = None,
+def _du_doan_do_chin_tu_mask(
+    anh: np.ndarray,
+    mask: np.ndarray,
+    goi_chin: dict[str, Any],
+    nguong_tin_cay: float = 0.38,
+    anh_sach: np.ndarray | None = None,
 ) -> dict[str, Any]:
-    """Chạy toàn bộ pipeline phân tích độ chín, bề mặt và vùng nghi ngờ khuyết tật."""
+    mo_hinh = goi_chin["model"]
+    cot_dt: list[str] = list(goi_chin["feature_columns"])
+    lop_mh: list[str] = list(goi_chin["classes"])
+
+    anh_inp = anh_sach if anh_sach is not None else khu_choi_inpaint(anh, mask)
+    dt = extract_features_from_image_and_mask(anh_inp, mask)
+    vec = np.array([[dt[c] for c in cot_dt]], dtype=np.float64)
+    mang_xs = mo_hinh.predict_proba(vec)[0]
+    ds_lop = list(mo_hinh.classes_)
+    nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
+    xac_suat = {str(c): float(mang_xs[ds_lop.index(c)]) for c in lop_mh}
+    do_tin_cay = float(max(xac_suat.values()))
+
+    ly_do = RipenessPredictor._assess_image_quality(anh, mask, dt)
+    if ly_do is None and do_tin_cay < nguong_tin_cay:
+        ly_do = f"Độ tin cậy thấp ({do_tin_cay:.2f} < {nguong_tin_cay:.2f})"
+
+    return {
+        "nhan": "UNCERTAIN" if ly_do else nhan_goc,
+        "nhan_goc": nhan_goc,
+        "do_tin_cay": round(do_tin_cay, 4),
+        "is_uncertain": ly_do is not None,
+        "ly_do": ly_do,
+        "xac_suat": {k: round(v, 4) for k, v in xac_suat.items()},
+        "dac_trung": dt,
+    }
+
+
+def phan_tich_toan_dien(
+    img: np.ndarray,
+    models: dict[str, Any] | None = None,
+    max_size: int = 320,
+) -> dict[str, Any]:
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
     if img.ndim != 3 or img.shape[2] != 3 or img.dtype != np.uint8:
-        raise ValueError("Ảnh đầu vào phải là mảng 3 kênh BGR kiểu uint8")
-    if px_per_cm is not None and px_per_cm <= 0:
-        raise ValueError("Hệ số hiệu chuẩn px_per_cm phải > 0")
+        raise ValueError("Ảnh phải có 3 kênh màu BGR uint8")
+
+    t_bat_dau = perf_counter()
+    cac_mh = models if models is not None else nap_cac_mo_hinh()
+
+    anh = resize_anh(img, max_size=max_size)
 
     t0 = perf_counter()
-    canh_bao: list[str] = []
+    mask = phan_doan_deep(anh)
+    tg_phan_doan = (perf_counter() - t0) * 1000.0
 
-    if px_per_cm is None:
-        canh_bao.append(
-            "Chưa hiệu chuẩn tỷ lệ thực (px_per_cm), không quy đổi kích thước sang cm/cm²."
-        )
-
-    # Bước 1 + 2: Phân đoạn và phân loại độ chín
-    so_vung = 1
-    if ripeness_predictor is not None:
-        ds_kq = ripeness_predictor.predict_image(
-            img, single_crop=single_crop, return_visuals=True
-        )
-        if not ds_kq:
-            raise ValueError("Không phát hiện được vùng phân tích hợp lệ")
-        so_vung = len(ds_kq)
-        kq_chin = ds_kq[0]
-        anh_crop = kq_chin["crop"]
-        mask_qua = kq_chin["mask"]
-        anh_tach_nen = kq_chin["segmented"]
-        do_chin_kha_dung = True
-        ten_model_chin = ripeness_predictor.model_name
-        x1, _, x2, _ = kq_chin.get("bbox", (0, 0, img.shape[1], img.shape[0]))
-        orig_w = max(1, int(x2 - x1))
-    else:
-        canh_bao.append("Chưa có mô hình phân loại độ chín (ripeness_best_model.joblib).")
-        anh_crop = resize_anh(img, max_size=320)
-        orig_w = max(1, int(img.shape[1]))
-        mask_qua = phan_doan_hybrid_or_grabcut(anh_crop)
-        anh_tach_nen = (
-            cv2.bitwise_and(anh_crop, anh_crop, mask=mask_qua)
-            if np.any(mask_qua)
-            else np.zeros_like(anh_crop)
-        )
-        dt_tam = (
-            extract_features_from_image_and_mask(anh_crop, mask_qua)
-            if np.any(mask_qua)
-            else {}
-        )
-        kq_chin = {
-            "label": "UNCERTAIN",
-            "raw_label": "UNCERTAIN",
-            "confidence": 0.0,
-            "is_uncertain": True,
-            "uncertainty_reason": "Chưa có mô hình độ chín",
-            "probabilities": {},
-            "features": dt_tam,
-            "processing_time_ms": 0.0,
-        }
-        do_chin_kha_dung = False
-        ten_model_chin = "unavailable"
-
-    # Bước 3 + 4: Khoanh vùng nghi ngờ khuyết tật (TV-07) và SVM chất lượng (TV-08)
-    if quality_predictor is not None:
-        kq_be_mat = quality_predictor.predict_with_mask(
-            anh_crop, mask_qua, return_visuals=True
-        )
-        be_mat_kha_dung = True
-        ten_model_cl = quality_predictor.model_name
-        mask_loi = kq_be_mat["defect_mask"]
-        overlay_loi = kq_be_mat["defect_overlay"]
-        mask_choi = kq_be_mat["glare_mask"]
-        dt_be_mat = _lam_tron_dac_trung(kq_be_mat["features"], DS_DAC_TRUNG_BE_MAT)
-        be_mat = {
-            "available": be_mat_kha_dung,
-            "model_name": ten_model_cl,
-            "label": kq_be_mat["label"],
-            "raw_label": kq_be_mat["raw_label"],
-            "confidence": round(float(kq_be_mat["confidence"]), 4),
-            "is_uncertain": bool(kq_be_mat["is_uncertain"]),
-            "uncertainty_reason": kq_be_mat["uncertainty_reason"],
-            "probabilities": {
-                k: round(float(v), 4) for k, v in kq_be_mat["probabilities"].items()
+    if not np.any(mask):
+        tong_ms = (perf_counter() - t_bat_dau) * 1000.0
+        trong = np.zeros_like(anh)
+        return {
+            "do_chin": {
+                "nhan": "UNCERTAIN",
+                "nhan_goc": "UNCERTAIN",
+                "do_tin_cay": 0.0,
+                "is_uncertain": True,
+                "ly_do": "Không phát hiện được vùng trái cà chua",
+                "xac_suat": {"UNRIPE": 0.0, "SEMI_RIPE": 0.0, "RIPE": 0.0},
             },
-            "defect_ratio_pct": kq_be_mat["defect_ratio_pct"],
-            "defect_region_count": int(kq_be_mat["defect_region_count"]),
-            "key_features": dt_be_mat,
-            "processing_time_ms": round(float(kq_be_mat["processing_time_ms"]), 2),
-            "warning": f"{CANH_BAO_CHAT_LUONG} {CANH_BAO_MAC_DINH}",
-        }
-    else:
-        canh_bao.append("Chưa có mô hình phân loại chất lượng bề mặt (quality.joblib).")
-        kq_loi = vung_nghi_loi(anh_crop, mask_qua)
-        mask_loi = kq_loi["mask_loi"]
-        overlay_loi = kq_loi["overlay"]
-        mask_choi = kq_loi["mask_choi"]
-        dt_raw = (
-            dac_trung_be_mat(anh_crop, mask_qua, ket_qua_loi=kq_loi)
-            if kq_loi["hop_le"]
-            else {}
-        )
-        be_mat = {
-            "available": False,
-            "model_name": "unavailable",
-            "label": "UNCERTAIN",
-            "raw_label": "UNCERTAIN",
-            "confidence": 0.0,
-            "is_uncertain": True,
-            "uncertainty_reason": "Chưa có mô hình phân loại chất lượng bề mặt",
-            "probabilities": {},
-            "defect_ratio_pct": kq_loi["ty_le_loi"],
-            "defect_region_count": int(kq_loi["so_vung_nghi_ngo"]),
-            "key_features": _lam_tron_dac_trung(dt_raw, DS_DAC_TRUNG_BE_MAT),
-            "processing_time_ms": 0.0,
-            "warning": kq_loi["canh_bao"],
+            "chat_luong": {
+                "nhan": "UNCERTAIN",
+                "nhan_goc": "UNCERTAIN",
+                "do_tin_cay": 0.0,
+                "xac_suat": {"Fresh": 0.0, "Rotten": 0.0},
+                "ly_do": "Mask rỗng",
+            },
+            "hinh_hoc": phan_tich_hinh_hoc(mask),
+            "thoi_gian_ms": {
+                "phan_doan_ms": round(tg_phan_doan, 2),
+                "tong_ms": round(tong_ms, 2),
+            },
+            "tong_ms": round(tong_ms, 2),
+            "anh_trung_gian": {
+                "anh_goc": ma_hoa_png_base64(anh),
+                "mask": ma_hoa_png_base64(mask),
+                "tach_nen": ma_hoa_png_base64(trong),
+            },
         }
 
-    resized_w = max(1, int(mask_qua.shape[1]))
-    resize_scale = resized_w / orig_w
-    effective_px_per_cm = (
-        px_per_cm * resize_scale if px_per_cm is not None else None
+    anh_sach = khu_choi_inpaint(anh, mask)
+
+    t1 = perf_counter()
+    kq_chin = _du_doan_do_chin_tu_mask(anh, mask, cac_mh["ripeness"], anh_sach=anh_sach)
+    tg_chin = (perf_counter() - t1) * 1000.0
+
+    t2 = perf_counter()
+    kq_hinh = phan_tich_hinh_hoc(mask)
+    tg_hinh = (perf_counter() - t2) * 1000.0
+
+    t3 = perf_counter()
+    kq_cl = du_doan_chat_luong_deep(
+        anh, mask, model_bundle=cac_mh.get("deep_quality")
     )
-    kq_hinh_hoc = hinh_hoc(mask_qua, px_per_cm=effective_px_per_cm)
-    if px_per_cm is not None:
-        kq_hinh_hoc["px_per_cm"] = float(px_per_cm)
-        kq_hinh_hoc["resize_scale"] = round(float(resize_scale), 6)
-    anh_ve_hh = ve_hinh_hoc(anh_crop, mask_qua, kq_hinh_hoc)
+    tg_cl = (perf_counter() - t3) * 1000.0
 
-    tong_tg_ms = (perf_counter() - t0) * 1000.0
+    tach_nen = cv2.bitwise_and(anh, anh, mask=mask)
+    tong_ms = (perf_counter() - t_bat_dau) * 1000.0
+
+    dt_chin = kq_chin.pop("dac_trung", {})
+    dac_trung_mau = {
+        k: round(float(dt_chin[k]), 4)
+        for k in ("red_ratio", "green_ratio", "yellow_orange_ratio", "lab_a_mean")
+        if k in dt_chin
+    }
 
     return {
-        "model_name": ten_model_chin,
-        "ripeness_available": do_chin_kha_dung,
-        "label": kq_chin["label"],
-        "raw_label": kq_chin["raw_label"],
-        "confidence": round(float(kq_chin["confidence"]), 4),
-        "is_uncertain": bool(kq_chin["is_uncertain"]),
-        "uncertainty_reason": kq_chin["uncertainty_reason"],
-        "probabilities": {
-            k: round(float(v), 4) for k, v in kq_chin["probabilities"].items()
+        "do_chin": kq_chin,
+        "chat_luong": kq_cl,
+        "hinh_hoc": kq_hinh,
+        "dac_trung_mau": dac_trung_mau,
+        "thoi_gian_ms": {
+            "phan_doan_ms": round(tg_phan_doan, 2),
+            "do_chin_ms": round(tg_chin, 2),
+            "hinh_hoc_ms": round(tg_hinh, 2),
+            "chat_luong_ms": round(tg_cl, 2),
+            "tong_ms": round(tong_ms, 2),
         },
-        "processing_time_ms": round(float(tong_tg_ms), 2),
-        "key_features": _lam_tron_dac_trung(kq_chin["features"], DS_DAC_TRUNG_DO_CHIN),
-        "geometry": kq_hinh_hoc,
-        "num_regions": so_vung,
-        "calibration": {
-            "calibrated": px_per_cm is not None,
-            "px_per_cm": px_per_cm,
-            "unit": "cm" if px_per_cm is not None else "px",
-        },
-        "surface": be_mat,
-        "warnings": canh_bao,
-        "visuals_raw": {
-            "original": anh_crop,
-            "mask": mask_qua,
-            "segmented": anh_tach_nen,
-            "geometry": anh_ve_hh,
-            "defect_mask": mask_loi,
-            "defect_overlay": overlay_loi,
-            "glare_mask": mask_choi,
+        "tong_ms": round(tong_ms, 2),
+        "anh_trung_gian": {
+            "anh_goc": ma_hoa_png_base64(anh),
+            "mask": ma_hoa_png_base64(mask),
+            "tach_nen": ma_hoa_png_base64(tach_nen),
         },
     }
+
+
+def phan_tich_tu_duong_dan(
+    duong_dan: str | Path,
+    models: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    anh = doc_anh(duong_dan)
+    return phan_tich_toan_dien(
+        anh,
+        models=models,
+    )

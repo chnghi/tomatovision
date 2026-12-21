@@ -1,6 +1,8 @@
 # BÁO CÁO TỐI ƯU HIỆU NĂNG SUY LUẬN (INFERENCE OPTIMIZATION)
 
-**Nguồn dữ liệu:** `outputs/inference_optimization_benchmark.json` (`scripts/benchmark_inference_optimization.py`), biểu đồ: [inference_optimization_comparison.png](file:///D:/XLA/TomatoVision/reports/charts/inference_optimization_comparison.png).  
+> **Phạm vi:** Minh chứng lịch sử trước khi chốt luồng camera. Không dùng các mô tả chức năng/độ trễ cũ như đặc tả hiện hành; xem [kết quả cuối](FINAL_EXPERIMENTAL_RESULTS.md). Giữ nguyên các số liệu thực nghiệm gốc.
+
+**Nguồn dữ liệu:** `outputs/inference_optimization_benchmark.json` (`scripts/benchmark_inference_optimization.py`), biểu đồ: [inference_optimization_comparison.png](charts/inference_optimization_comparison.png).
 **Môi trường đo:** `Windows 10`, CPU `16` luồng, GPU `NVIDIA GeForce RTX 5060 Laptop GPU`, `max_size=320`, `YOLO11n-seg-tomato` (`imgsz=320, conf=0.20`).
 
 ---
@@ -16,7 +18,7 @@
 2. **Loại bỏ gọi kép `predict()` + `predict_proba()`:**
    - Trước tối ưu, `_du_doan_do_chin_tu_mask` (`pipeline.py`) và `predict_crop` (`ripeness.py`) gọi cả `predict(vec)` lẫn `predict_proba(vec)` trên cùng 1 vector, khiến `SoftVotingTop3` chạy 2 lần. Sau tối ưu chỉ gọi `predict_proba(vec)[0]` 1 lần và lấy `argmax`.
 3. **Tái sử dụng ảnh đã khử chói `INPAINT_TELEA`:**
-   - `pipeline.py` và `main.py` chỉ gọi `khu_choi_inpaint(anh, mask)` 1 lần và truyền kết quả `anh_sach` sang cả `_du_doan_do_chin_tu_mask` lẫn `phat_hien_khuyet_tat(..., img_inpaint=anh_sach)`, loại bỏ lần inpaint lặp lại.
+   - Trong giai đoạn đo trước tinh gọn, `pipeline.py` và `main.py` chỉ gọi `khu_choi_inpaint(anh, mask)` 1 lần và truyền kết quả `anh_sach` sang cả `_du_doan_do_chin_tu_mask` lẫn `phat_hien_khuyet_tat(..., img_inpaint=anh_sach)`, loại bỏ lần inpaint lặp lại.
 
 ---
 

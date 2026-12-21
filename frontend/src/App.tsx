@@ -72,7 +72,24 @@ function App() {
   const [loiRt, setLoiRt] = useState<string | null>(null)
   const [kqRt, setKqRt] = useState<KetQuaRealtime | null>(null)
 
+  // Bbox is normalized against the image, not the letterboxed video element.
+  const [vungVideo, setVungVideo] = useState({ left: 0, top: 0, width: 100, height: 100 })
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const capNhatVungVideo = useCallback(() => {
+    const video = videoRef.current
+    if (!video || !video.videoWidth || !video.videoHeight || !video.clientWidth || !video.clientHeight) return
+    const scale = Math.min(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight)
+    const width = (video.videoWidth * scale / video.clientWidth) * 100
+    const height = (video.videoHeight * scale / video.clientHeight) * 100
+    setVungVideo({ left: (100 - width) / 2, top: (100 - height) / 2, width, height })
+  }, [])
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const observer = new ResizeObserver(capNhatVungVideo)
+    observer.observe(video)
+    return () => observer.disconnect()
+  }, [capNhatVungVideo])
   const canvasAnRef = useRef<HTMLCanvasElement | null>(null)
   const luongRef = useRef<MediaStream | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
@@ -368,6 +385,8 @@ function App() {
           <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200 aspect-video flex items-center justify-center">
             <video
               ref={videoRef}
+              onLoadedMetadata={capNhatVungVideo}
+              onResize={capNhatVungVideo}
               playsInline
               muted
               className="w-full h-full object-contain"
@@ -395,10 +414,10 @@ function App() {
               <div
                 className="absolute border-2 border-emerald-400 pointer-events-none rounded-md"
                 style={{
-                  left: `${kqRt.bbox[0] * 100}%`,
-                  top: `${kqRt.bbox[1] * 100}%`,
-                  width: `${kqRt.bbox[2] * 100}%`,
-                  height: `${kqRt.bbox[3] * 100}%`,
+                  left: `${vungVideo.left + kqRt.bbox[0] * vungVideo.width}%`,
+                  top: `${vungVideo.top + kqRt.bbox[1] * vungVideo.height}%`,
+                  width: `${kqRt.bbox[2] * vungVideo.width}%`,
+                  height: `${kqRt.bbox[3] * vungVideo.height}%`,
                 }}
               >
                 <div className="absolute -top-7 left-0 bg-slate-900/85 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">

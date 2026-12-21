@@ -9,5 +9,5 @@
    - **Chưa có tập Test độc lập cho `EfficientNet-B0` (`Fresh`/`Rotten`):** Tập Validation chỉ gồm 2 video (`fresh_08`, `rotten_07`) với các frame liên tiếp có tương quan cao, dẫn tới hiện tượng bão hòa (`0.9969–1.0000`). Kết quả này chưa đủ chứng minh khả năng tổng quát hóa trên nhiều giống cà chua và điều kiện ánh sáng mới.
    - **Calibrated SVM nội bộ:** `CalibratedClassifierCV(cv=3)` trong `train_ripeness.py` chia fold ngẫu nhiên nội bộ thay vì `GroupKFold` theo `original_image_id`.
    - **Phạm vi 1 lớp `0: tomato`:** Mô hình phân đoạn fine-tuned không phân biệt được vật thể tròn màu đỏ tương tự cà chua (như bóng đỏ trơn) nếu không có lớp âm tính.
-   - **Phát hiện khuyết tật:** `defects.py` chưa có ground-truth defect mask, chỉ phục vụ hiển thị định tính và tỷ lệ tham khảo.
+   - **Phạm vi chất lượng:** Không có ground-truth defect mask; đã loại chức năng khoanh vùng và tỷ lệ khuyết tật khỏi ứng dụng. EfficientNet-B0 phân loại chất lượng bề mặt độc lập, không nhận 69 đặc trưng hoặc tỷ lệ khuyết tật làm đầu vào. Chất lượng không quan sát được ở mặt khuất hoặc bên trong.
 3. **Tính nhất quán số liệu:** Tất cả báo cáo phân tách rõ ràng giữa: (a) mô hình COCO cũ vs mô hình Fine-tuned mới; (b) Validation vs Test; (c) hiệu năng mô hình thành phần vs End-to-End; (d) Accuracy toàn bộ mẫu vs Accuracy trên mẫu chấp nhận.

@@ -45,6 +45,6 @@
 ---
 
 ## 4. Biểu đồ & Minh họa trực quan
-- So sánh chỉ số tổng hợp: [yolo_comparison_metrics.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_comparison_metrics.png)
-- Tỷ lệ bỏ sót theo độ chín: [yolo_miss_rate_by_ripeness.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_miss_rate_by_ripeness.png)
-- Mẫu thành công / thất bại: [yolo_p2_success.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_p2_success.png), [yolo_p2_failures.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_p2_failures.png)
+- So sánh chỉ số tổng hợp: [yolo_comparison_metrics.png](charts/yolo_comparison_metrics.png)
+- Tỷ lệ bỏ sót theo độ chín: [yolo_miss_rate_by_ripeness.png](charts/yolo_miss_rate_by_ripeness.png)
+- Mẫu thành công / thất bại: [yolo_p2_success.png](charts/yolo_p2_success.png), [yolo_p2_failures.png](charts/yolo_p2_failures.png)

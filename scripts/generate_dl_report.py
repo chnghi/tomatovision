@@ -393,7 +393,7 @@ def do_latency_va_xuat_summary(metrics_dl: dict) -> None:
     cm_dl = metrics_dl["confusion_matrix"]
     pc = metrics_dl["per_class"]
 
-    md = f"""# Tổng hợp kết quả thực nghiệm V2 (`reports/charts/`)
+    md = f"""# Tổng hợp kết quả thực nghiệm thành phần (`reports/charts/`)
 
 ## 1. Đánh giá phân loại chất lượng bề mặt (`EfficientNet-B0`)
 

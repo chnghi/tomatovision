@@ -1,4 +1,6 @@
 Danh sách công việc chi tiết: TomatoVision
+
+> **Phạm vi:** Kế hoạch lịch sử, giữ để đối chiếu quá trình thực hiện. Các mục tải ảnh, đo hình học và khuyết tật không thuộc ứng dụng cuối; xem [README](../README.md).
 Cập nhật: 29/11/2026 | Báo cáo cuối kỳ: 21/12/2026
 Kế hoạch liên quan: tasks/plan.md
 Trạng thái: TV-01 đã hoàn thành phần chuẩn bị dữ liệu cơ bản và kiểm thử cục bộ; đang chờ commit, push, merge và bàn giao. Phân công đề xuất, cần cả nhóm thống nhất.

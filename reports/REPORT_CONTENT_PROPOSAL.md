@@ -1,5 +1,7 @@
 # ĐỀ XUẤT NỘI DUNG BỔ SUNG VÀO BÁO CÁO WORD (GIỚI HẠN < 30 TRANG)
 
+> **Phạm vi:** Minh chứng lịch sử trước khi chốt luồng camera. Không dùng các mô tả chức năng/độ trễ cũ như đặc tả hiện hành; xem [kết quả cuối](FINAL_EXPERIMENTAL_RESULTS.md). Giữ nguyên các số liệu thực nghiệm gốc.
+
 Tài liệu này đề xuất cấu trúc và công thức chuẩn (khớp 100% mã nguồn hiện tại) để đưa vào báo cáo chính thức, tập trung trọng tâm vào **Phần 3 — Phân tích, thiết kế giải pháp** và **Phần 4 — Thực nghiệm và đánh giá**.
 
 ---
@@ -10,7 +12,7 @@ Tài liệu này đề xuất cấu trúc và công thức chuẩn (khớp 100% 
 |---|---|---:|
 | **Phần 1. Mở đầu** | Bài toán phân loại cà chua sau thu hoạch, mục tiêu, phạm vi (1 trái/ảnh, camera thời gian thực, không dùng phần cứng chuyên dụng). | 2–3 trang |
 | **Phần 2. Cơ sở lý thuyết** | Không gian màu (RGB, HSV tuần hoàn, CIELAB); YOLO11n-seg; ExtraTrees, HistGradientBoosting, SVM + Platt Calibration, Soft Voting; EfficientNet-B0; Telea Inpainting. | 4–5 trang |
-| **Phần 3. Phân tích & Thiết kế giải pháp (Trọng tâm)** | Sơ đồ kiến trúc V2; quy trình phân đoạn `YOLO11n-seg`; trích xuất 69 đặc trưng & `SoftVotingTop3`; tiền xử lý che nền đen & `EfficientNet-B0`; công thức hình học 2D theo pixel, khuyết tật & cơ chế camera 10 khung hình. | **10–11 trang** |
+| **Phần 3. Phân tích & Thiết kế giải pháp (Trọng tâm)** | Sơ đồ kiến trúc học sâu; quy trình phân đoạn `YOLO11n-seg`; trích xuất 69 đặc trưng & `SoftVotingTop3`; tiền xử lý che nền đen & `EfficientNet-B0`; công thức hình học 2D theo pixel, khuyết tật & cơ chế camera 10 khung hình. | **10–11 trang** |
 | **Phần 4. Thực nghiệm & Đánh giá (Trọng tâm)** | Dữ liệu (`Laboro`, `data/deep_quality_cls`); kết quả định lượng (`SoftVotingTop3`, `EfficientNet-B0`); độ trễ; phân tích lỗi & các giới hạn phương pháp luận. | **7–8 trang** |
 | **Phần 5. Kết luận & Hướng phát triển** | Tóm tắt kết quả đạt được, hạn chế (thiếu Test độc lập chất lượng, `YOLO11n-seg` pretrained COCO), hướng mở rộng. | 1–2 trang |
 
@@ -57,5 +59,5 @@ $$\tau_{\Delta E} = \max\big(18.0,\, \operatorname{med}(\Delta E) + 2.3\,\operat
 3. `reports/charts/ripeness_model_comparison.png` + bảng từ `outputs/model_comparison.csv`.
 4. `outputs/confusion_matrix_softvotingtop3.png` — Ma trận nhầm lẫn độ chín (`Test n=1.996`).
 5. `reports/charts/confusion_matrix_deep.png` + `roc_pr_curve_deep.png` + `training_curves_deep.png` (ghi chú rõ đánh giá trên tập Val `n=327` và đường cong tái lập).
-6. Bảng và biểu đồ độ trễ toàn pipeline V2: `reports/charts/pipeline_latency_breakdown.png` (`48.42 ms` cho 2 model DL; `450.28 ms` toàn bộ pipeline ở `320px`).
+6. Bảng và biểu đồ độ trễ toàn pipeline học sâu: `reports/charts/pipeline_latency_breakdown.png` (`48.42 ms` cho 2 model DL; `450.28 ms` toàn bộ pipeline ở `320px`).
 7. Kết quả đánh giá phân đoạn `YOLO11n-seg` (`reports/charts/yolo_seg_success.png`, `yolo_seg_failures.png`) và Ablation Study (`reports/charts/ablation_features.png`).

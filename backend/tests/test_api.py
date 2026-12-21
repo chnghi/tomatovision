@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.vision.ripeness import DEFAULT_MODEL_PATH
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH
+from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH
 
 client = TestClient(app)
 
@@ -26,7 +28,7 @@ def test_kiem_tra():
 
 
 def test_ws_realtime():
-    if not DEFAULT_MODEL_PATH.exists():
+    if not all(p.exists() for p in (DEFAULT_MODEL_PATH, DEFAULT_YOLO_SEG_PATH, DEFAULT_DEEP_QUALITY_PATH)):
         pytest.skip("Chua co model")
 
     img = np.zeros((120, 120, 3), dtype=np.uint8)

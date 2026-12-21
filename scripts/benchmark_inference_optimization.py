@@ -1,3 +1,6 @@
+"""Thực nghiệm lịch sử trước tinh gọn: chứa pipeline đo cả khuyết tật.
+Không dùng để benchmark camera hiện tại; cần mã detector lịch sử tương ứng.
+"""
 from __future__ import annotations
 
 import json
@@ -23,7 +26,14 @@ if str(ROOT) not in sys.path:
 
 from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH, du_doan_chat_luong_deep, nap_mo_hinh_chat_luong_deep
 from backend.vision.deep_seg import phan_doan_deep
-from backend.vision.defects import khu_choi_inpaint, phat_hien_khuyet_tat
+from backend.vision.defects import khu_choi_inpaint
+try:
+    from backend.vision.defects import phat_hien_khuyet_tat
+except ImportError as exc:
+    raise SystemExit(
+        "Benchmark lịch sử cần mã phát hiện khuyết tật trước tinh gọn; "
+        "không chạy trên pipeline camera hiện tại. Xem reports/FINAL_EXPERIMENTAL_RESULTS.md."
+    ) from exc
 from backend.vision.features import extract_features_from_image_and_mask
 from backend.vision.geometry import phan_tich_hinh_hoc
 from backend.vision.pipeline import _du_doan_do_chin_tu_mask, ma_hoa_png_base64, nap_cac_mo_hinh

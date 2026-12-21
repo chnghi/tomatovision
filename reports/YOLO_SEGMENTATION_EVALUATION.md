@@ -56,8 +56,8 @@ Nguồn số liệu: `outputs/yolo_seg_test_summary.json`, `outputs/yolo_seg_tes
 - Thời gian xử lý (Mean / Median / P95): `27.99 ms` / `27.58 ms` / `38.86 ms`.
 
 ### 8.4. Minh họa trực quan
-- Trường hợp thành công: [yolo_seg_success.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_seg_success.png)
-- Trường hợp thất bại (`IoU < 0.30` hoặc mask rỗng): [yolo_seg_failures.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_seg_failures.png)
+- Trường hợp thành công: [yolo_seg_success.png](charts/yolo_seg_success.png)
+- Trường hợp thất bại (`IoU < 0.30` hoặc mask rỗng): [yolo_seg_failures.png](charts/yolo_seg_failures.png)
 
 ## 9. Nhận xét
 - Khi `YOLO11n-seg` nhận diện được đối tượng, đường biên và vùng phủ rất sạch (`IoU Median = 0.8054`, `Dice Median = 0.8922`).

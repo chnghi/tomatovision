@@ -1,16 +1,18 @@
 # THỰC NGHIỆM 02 — ĐÁNH GIÁ PIPELINE PHÂN LOẠI ĐỘ CHÍN HIỆN TẠI
 
+> **Phạm vi:** Minh chứng lịch sử trước khi chốt luồng camera. Không dùng các mô tả chức năng/độ trễ cũ như đặc tả hiện hành; xem [kết quả cuối](FINAL_EXPERIMENTAL_RESULTS.md). Giữ nguyên các số liệu thực nghiệm gốc.
+
 ## 1. Câu hỏi nghiên cứu
 Khi chạy đúng pipeline vận hành hiện tại (`YOLO11n-seg` $\rightarrow$ `INPAINT_TELEA` $\rightarrow$ 69 đặc trưng $\rightarrow$ `SoftVotingTop3`) mà **không dùng ground-truth mask**, hiệu năng phân loại độ chín trên tập Laboro Test (`1.996` crops) thay đổi như thế nào so với kết quả lịch sử trên mask cũ?
 
 ## 2. Mục tiêu thực nghiệm
-Đo lường hiệu năng end-to-end thực tế của pipeline độ chín V2, tách biệt hiệu năng trên **nhóm mẫu được hệ thống chấp nhận** với **toàn bộ mẫu**, và phân tích nguyên nhân suy giảm (nếu có).
+Đo lường hiệu năng end-to-end thực tế của pipeline độ chín giai đoạn COCO, tách biệt hiệu năng trên **nhóm mẫu được hệ thống chấp nhận** với **toàn bộ mẫu**, và phân tích nguyên nhân suy giảm (nếu có).
 
 ## 3. Dữ liệu sử dụng
 - Toàn bộ `1.996` crops thuộc tập Laboro Test (`data/splits/laboro_objects.csv`, từ `161` ảnh gốc: `UNRIPE=1.316`, `SEMI_RIPE=339`, `RIPE=341`).
 
 ## 4. Biến độc lập
-- Toàn bộ pipeline suy luận V2 (trong đó thành phần phân đoạn là `YOLO11n-seg` và tiền xử lý có `khu_choi_inpaint`, khác với mask dùng lúc huấn luyện `SoftVotingTop3`).
+- Toàn bộ pipeline suy luận học sâu (trong đó thành phần phân đoạn là `YOLO11n-seg` và tiền xử lý có `khu_choi_inpaint`, khác với mask dùng lúc huấn luyện `SoftVotingTop3`).
 
 ## 5. Biến phụ thuộc
 - Accuracy, Balanced Accuracy, Macro F1, Weighted F1, Precision/Recall/F1 từng lớp, Confusion Matrix, tỷ lệ `UNCERTAIN`, tỷ lệ phân đoạn thất bại, số mẫu hồi quy (trước đây đúng nay sai/UNCERTAIN).
@@ -43,7 +45,7 @@ Nguồn số liệu: `outputs/end_to_end_ripeness_test.json`, `outputs/end_to_en
 | `SEMI_RIPE` | `0.7794` | `0.8391` | `0.8081` | 261 |
 | `RIPE` | `0.8462` | `0.8524` | `0.8493` | 271 |
 
-Biểu đồ Confusion Matrix: [confusion_matrix_end_to_end_ripeness.png](file:///D:/XLA/TomatoVision/reports/charts/confusion_matrix_end_to_end_ripeness.png).
+Biểu đồ Confusion Matrix: [confusion_matrix_end_to_end_ripeness.png](charts/confusion_matrix_end_to_end_ripeness.png).
 
 ### 8.3. Phân tích các trường hợp suy giảm (`regression_vs_old_mask`)
 - Tổng số mẫu trước đây dự đoán đúng trên mask huấn luyện cũ nhưng nay sai hoặc rơi vào `UNCERTAIN`: **`682 / 1.996` mẫu**, phân bố theo lớp:

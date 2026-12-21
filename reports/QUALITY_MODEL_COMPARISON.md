@@ -27,10 +27,10 @@
 - **Chi tiết từng lớp & từng video:** Cả 3 mô hình đều đạt `Precision = 1.0000`, `Recall = 1.0000` trên cả `fresh` (`n=144`, video `fresh_08`) và `rotten` (`n=183`, video `rotten_07`), với `Confusion Matrix = [[144, 0], [0, 183]]`.
 
 ### Biểu đồ minh họa
-- Accuracy & Macro-F1: [quality_model_comparison_metrics.png](file:///D:/XLA/TomatoVision/reports/charts/quality_model_comparison_metrics.png)
-- Số tham số & Thời gian suy luận: [quality_model_params_latency.png](file:///D:/XLA/TomatoVision/reports/charts/quality_model_params_latency.png)
-- Ma trận nhầm lẫn 3 mô hình: [quality_model_confusion_matrices.png](file:///D:/XLA/TomatoVision/reports/charts/quality_model_confusion_matrices.png)
-- Đường cong huấn luyện 15 epochs: [quality_model_training_curves.png](file:///D:/XLA/TomatoVision/reports/charts/quality_model_training_curves.png)
+- Accuracy & Macro-F1: [quality_model_comparison_metrics.png](charts/quality_model_comparison_metrics.png)
+- Số tham số & Thời gian suy luận: [quality_model_params_latency.png](charts/quality_model_params_latency.png)
+- Ma trận nhầm lẫn 3 mô hình: [quality_model_confusion_matrices.png](charts/quality_model_confusion_matrices.png)
+- Đường cong huấn luyện 15 epochs: [quality_model_training_curves.png](charts/quality_model_training_curves.png)
 
 ---
 

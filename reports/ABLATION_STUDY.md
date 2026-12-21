@@ -31,7 +31,7 @@ Sử dụng đúng kiến trúc và siêu tham số cố định của `SoftVoti
 `Val Accuracy`, `Val Balanced Accuracy`, `Val Macro-F1`.
 
 ### 8. Kết quả
-Nguồn: `outputs/ablation_study_results.json`, biểu đồ: [ablation_features.png](file:///D:/XLA/TomatoVision/reports/charts/ablation_features.png).
+Nguồn: `outputs/ablation_study_results.json`, biểu đồ: [ablation_features.png](charts/ablation_features.png).
 
 | Cấu hình đặc trưng | Số chiều | Val Accuracy | Val Balanced Acc | Val Macro-F1 |
 |---|---:|---:|---:|---:|

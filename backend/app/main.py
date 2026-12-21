@@ -32,7 +32,7 @@ def _lay_models() -> dict[str, Any]:
     return _MODELS
 
 
-def _du_mo_hinh_v2() -> bool:
+def _du_mo_hinh() -> bool:
     return (
         DEFAULT_MODEL_PATH.exists()
         and DEFAULT_DEEP_QUALITY_PATH.exists()
@@ -42,12 +42,12 @@ def _du_mo_hinh_v2() -> bool:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    if _du_mo_hinh_v2():
+    if _du_mo_hinh():
         _lay_models()
     yield
 
 
-app = FastAPI(title="TomatoVision API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="TomatoVision API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -62,7 +62,7 @@ app.add_middleware(
 def kiem_tra():
     return {
         "status": "ok",
-        "model_ready": _du_mo_hinh_v2(),
+        "model_ready": _du_mo_hinh(),
     }
 
 

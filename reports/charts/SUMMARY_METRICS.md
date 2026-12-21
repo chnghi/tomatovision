@@ -1,4 +1,6 @@
-# Tổng hợp kết quả thực nghiệm V2 (`reports/charts/`)
+# Tổng hợp kết quả thực nghiệm (`reports/charts/`)
+
+> **Phạm vi:** Minh chứng lịch sử trước khi chốt luồng camera. Không dùng các mô tả chức năng/độ trễ cũ như đặc tả hiện hành; xem [kết quả cuối](../FINAL_EXPERIMENTAL_RESULTS.md). Giữ nguyên các số liệu thực nghiệm gốc.
 
 ## 1. Đánh giá phân loại chất lượng bề mặt (`EfficientNet-B0`)
 

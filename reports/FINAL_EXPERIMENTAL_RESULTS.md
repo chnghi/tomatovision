@@ -27,7 +27,7 @@ Chi tiết 3 lớp của phiên bản đóng băng trên toàn bộ `1.996` mẫ
 - `UNRIPE` (`n=1.316`): Precision `0.9723`, Recall `0.8549`, F1 `0.9098`.
 - `SEMI_RIPE` (`n=339`): Precision `0.7994`, Recall `0.7758`, F1 `0.7874`.
 - `RIPE` (`n=341`): Precision `0.8701`, Recall `0.7859`, F1 `0.8259`.
-- Biểu đồ Confusion Matrix cuối: [final_ripeness_confusion_matrix.png](file:///D:/XLA/TomatoVision/reports/charts/final_ripeness_confusion_matrix.png).
+- Biểu đồ Confusion Matrix cuối: [final_ripeness_confusion_matrix.png](charts/final_ripeness_confusion_matrix.png).
 
 ---
 
@@ -45,6 +45,8 @@ Chi tiết 3 lớp của phiên bản đóng băng trên toàn bộ `1.996` mẫ
 ## 4. Kết quả tối ưu hiệu năng suy luận (`n = 120` ảnh Validation)
 
 - **Tính tương đương:** `112/112` mẫu có mask khớp `100%` nhãn và xác suất (`max_prob_diff = 0.0`, `max_feat_diff = 0.0`).
-- **Độ trễ Tổng Pipeline (Full API, kèm encode 4 PNG + JSON):** `343.22 ms` $\rightarrow$ **`190.92 ms`** Median (`P95 = 265.62 ms`), nhanh gấp **`1.80x`**, đạt mục tiêu `< 300 ms`.
-- **Luồng Camera thực tế qua WebSocket (`/ws/realtime`, đo 30 lượt sau warm-up ở `640px` JPEG 0.8 sau khi bỏ khuyết tật):** **`207.96 ms`** Median (`Mean = 213.92 ms`, `P95 = 295.94 ms`, **`4.81 FPS`**).
+- **Thực nghiệm lịch sử trước tinh gọn (Full API, kèm encode 4 PNG + JSON; không còn là endpoint hiện tại):** `343.22 ms` $\rightarrow$ **`190.92 ms`** Median (`P95 = 265.62 ms`), nhanh gấp **`1.80x`**, đạt mục tiêu `< 300 ms`.
+- **Luồng Camera thực tế qua WebSocket (`/ws/realtime`, đo 30 lượt sau 5 lượt warm-up ở `640px` JPEG 0.8 sau khi bỏ khuyết tật):** **`207.96 ms`** Median (`Mean = 213.92 ms`, `P95 = 295.94 ms`, **`4.81 FPS`**).
 - **Độ trễ `YOLO11n-seg-tomato + SoftVotingTop3` trên `1.996` mẫu Test:** `122.57 ms` Median / `205.45 ms` P95 (`outputs/final_freeze_evaluation.json`).
+
+**Lưu ý:** FPS quy đổi từ độ trễ xử lý không bao gồm toàn bộ thời gian quét 10 khung hình, mạng và giao diện.

@@ -1,5 +1,7 @@
 # Kế hoạch triển khai hệ thống TomatoVision
 
+> **Phạm vi:** Kế hoạch lịch sử, giữ để đối chiếu quá trình thực hiện. Các mục tải ảnh, đo hình học và khuyết tật không thuộc ứng dụng cuối; xem [README](../README.md).
+
 **Đề tài:** Xây dựng hệ thống đánh giá và phân loại chất lượng ngoại quan của trái cà chua  
 **Môn học:** Xử lý ảnh số  
 **Ngày cập nhật:** 29/11/2026  

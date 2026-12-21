@@ -1,6 +1,6 @@
 # KIẾN TRÚC HỆ THỐNG TOMATOVISION ĐÓNG BĂNG (FINAL SYSTEM ARCHITECTURE)
 
-**Nhánh:** `feat/banad` | **Phiên bản:** V2 Đóng băng (không V1 Classic, không ArUco).
+**Nhánh:** `feat/banad` | **Phạm vi:** Ứng dụng quét camera đã đóng băng (không tải ảnh tĩnh, đo kích thước hay khoanh vùng khuyết tật).
 
 ---
 

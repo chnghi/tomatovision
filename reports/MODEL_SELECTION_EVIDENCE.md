@@ -1,7 +1,7 @@
 # CƠ SỞ VÀ MINH CHỨNG LỰA CHỌN TỪNG MÔ HÌNH
 
 **Dự án:** TomatoVision (nhánh `feat/banad`)  
-**Phạm vi:** Giải trình cơ sở lý thuyết, thông số thực tế và bằng chứng thực nghiệm cho 3 mô hình cốt lõi trong pipeline V2 (`YOLO11n-seg`, `SoftVotingTop3`, `EfficientNet-B0`).
+**Phạm vi:** Giải trình cơ sở lý thuyết, thông số thực tế và bằng chứng thực nghiệm cho 3 mô hình cốt lõi trong pipeline học sâu (`YOLO11n-seg`, `SoftVotingTop3`, `EfficientNet-B0`).
 
 ---
 

@@ -24,7 +24,7 @@
 | `SEMI_RIPE` | `0.8037` | `0.7729` | `0.7880` | 339 |
 | `RIPE` | `0.8738` | `0.7713` | `0.8193` | 341 |
 
-Confusion Matrix trên nhóm được chấp nhận (`n = 1.770`): [confusion_matrix_ripeness_phase2.png](file:///D:/XLA/TomatoVision/reports/charts/confusion_matrix_ripeness_phase2.png).
+Confusion Matrix trên nhóm được chấp nhận (`n = 1.770`): [confusion_matrix_ripeness_phase2.png](charts/confusion_matrix_ripeness_phase2.png).
 
 ---
 

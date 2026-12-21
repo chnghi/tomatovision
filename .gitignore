@@ -76,3 +76,6 @@ tmp/
 # Intermediate reports
 reports/quality_auto/
 reports/quality_grid/
+
+# Training runs (local)
+runs/

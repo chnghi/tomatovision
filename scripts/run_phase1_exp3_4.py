@@ -1,3 +1,6 @@
+"""Thực nghiệm lịch sử trước tinh gọn: chứa pipeline đo cả khuyết tật.
+Không dùng để benchmark camera hiện tại; cần mã detector lịch sử tương ứng.
+"""
 from __future__ import annotations
 
 import json
@@ -40,7 +43,14 @@ if str(ROOT) not in sys.path:
 
 from backend.vision.deep_quality import du_doan_chat_luong_deep
 from backend.vision.deep_seg import phan_doan_deep
-from backend.vision.defects import khu_choi_inpaint, phat_hien_khuyet_tat
+from backend.vision.defects import khu_choi_inpaint
+try:
+    from backend.vision.defects import phat_hien_khuyet_tat
+except ImportError as exc:
+    raise SystemExit(
+        "Benchmark lịch sử cần mã phát hiện khuyết tật trước tinh gọn; "
+        "không chạy trên pipeline camera hiện tại. Xem reports/FINAL_EXPERIMENTAL_RESULTS.md."
+    ) from exc
 from backend.vision.features import (
     COLOR_FEATURE_COLUMNS,
     FEATURE_COLUMNS,
@@ -408,7 +418,7 @@ def _ve_latency_chart(lat: dict) -> None:
     ax.set_yticks(y, labels=[labels_vn[k] for k in keys])
     ax.invert_yaxis()
     ax.set_xlabel("Thời gian xử lý (ms)")
-    ax.set_title("Độ trễ từng thành phần trong Pipeline V2 (n=30, max_size=320)")
+    ax.set_title("Độ trễ từng thành phần trong pipeline trước tinh gọn (n=30, max_size=320)")
     ax.legend()
     ax.grid(axis="x", alpha=0.3)
     fig.tight_layout()

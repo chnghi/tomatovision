@@ -12,7 +12,7 @@ Dữ liệu được chuyển đổi trực tiếp từ annotation đa giác (po
 
 - **Kiểm tra hợp lệ:** Tọa độ chuẩn hóa nằm gọn trong `[0.0, 1.0]`, không có trùng lặp ảnh giữa `train`/`val`/`test`, toàn bộ `9.777` instance giữ nguyên ranh giới độc lập (không gộp mask).
 - **Hạn chế chuyển đổi:** Trường hợp trái cà chua bị lá/cành che khuất nặng đôi khi tạo thành đa giác lõm hoặc bị cắt khuyết trong annotation gốc, ảnh hưởng tới độ mượt đường biên khi học ở độ phân giải `640px`.
-- **Biểu đồ:** [yolo_data_distribution.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_data_distribution.png), [yolo_data_samples.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_data_samples.png).
+- **Biểu đồ:** [yolo_data_distribution.png](charts/yolo_data_distribution.png), [yolo_data_samples.png](charts/yolo_data_samples.png).
 
 ## 2. Cấu hình huấn luyện & khả năng tái lập (`scripts/finetune_yolo_seg.py`)
 Nguồn metadata: `outputs/yolo_finetune_metadata.json`.
@@ -31,4 +31,4 @@ Nguồn metadata: `outputs/yolo_finetune_metadata.json`.
   - Best: `models/yolo11n-seg-tomato.pt` (`SHA256: 6063005fba9b2b6709a032859902efd8fbf405ba7f5dd8cffef2afdb533e2d15`)
   - Last: `models/yolo11n-seg-tomato-last.pt` (`SHA256: a5c4d20e2d96d31d1e4195227e5d9a1a80b23b2562b37c3f2630e5d9afa59dfe`)
   - Logs: `runs/segment/yolo11n_tomato/results.csv`
-- **Biểu đồ:** [yolo_training_curves.png](file:///D:/XLA/TomatoVision/reports/charts/yolo_training_curves.png).
+- **Biểu đồ:** [yolo_training_curves.png](charts/yolo_training_curves.png).

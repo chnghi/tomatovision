@@ -39,7 +39,7 @@ def nap_mo_hinh_chat_luong_deep(
 ) -> dict[str, Any]:
     p = Path(model_path)
     if not p.exists():
-        raise FileNotFoundError(f"Thiếu model chất lượng V2: {p}")
+        raise FileNotFoundError(f"Thiếu model chất lượng: {p}")
 
     key = str(p.resolve())
     if key in _CACHE_DEEP_QUALITY:

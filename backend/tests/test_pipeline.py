@@ -3,6 +3,9 @@ import numpy as np
 import pytest
 from pathlib import Path
 
+from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH
+from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH
+from backend.vision.ripeness import DEFAULT_MODEL_PATH
 from backend.vision.pipeline import nap_cac_mo_hinh, phan_tich_toan_dien
 
 
@@ -11,7 +14,9 @@ def test_pipeline_anh_trong_loi():
         phan_tich_toan_dien(np.array([], dtype=np.uint8))
 
 
-def test_pipeline_end_to_end_v2():
+def test_pipeline_end_to_end():
+    if not all(p.exists() for p in (DEFAULT_MODEL_PATH, DEFAULT_YOLO_SEG_PATH, DEFAULT_DEEP_QUALITY_PATH)):
+        pytest.skip("Thiếu checkpoint cục bộ để kiểm thử end-to-end")
     cac_mh = nap_cac_mo_hinh()
 
     anh_xam = np.full((120, 120, 3), 128, dtype=np.uint8)

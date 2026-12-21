@@ -1,7 +1,9 @@
 # THỰC NGHIỆM 04 — ĐO ĐỘ TRỄ TOÀN HỆ THỐNG (PIPELINE LATENCY)
 
+> **Phạm vi:** Minh chứng lịch sử trước khi chốt luồng camera. Không dùng các mô tả chức năng/độ trễ cũ như đặc tả hiện hành; xem [kết quả cuối](FINAL_EXPERIMENTAL_RESULTS.md). Giữ nguyên các số liệu thực nghiệm gốc.
+
 ## 1. Câu hỏi nghiên cứu
-Độ trễ thực tế của từng công đoạn trong pipeline TomatoVision V2 là bao nhiêu, và thành phần nào đang là nút thắt cổ chai ảnh hưởng đến tốc độ thời gian thực?
+Độ trễ thực tế của từng công đoạn trong pipeline TomatoVision là bao nhiêu, và thành phần nào đang là nút thắt cổ chai ảnh hưởng đến tốc độ thời gian thực?
 
 ## 2. Mục tiêu thực nghiệm
 Đo tách biệt thời gian xử lý (Mean, Median, P95) của 10 công đoạn từ lúc decode ảnh đến lúc serialize JSON/PNG, phân biệt rõ thời gian chạy 2 mô hình Deep Learning với toàn bộ pipeline.
@@ -13,7 +15,7 @@ Nguồn cấu hình ghi nhận tự động trong `outputs/pipeline_latency_v2.j
 - **Phiên bản phần mềm:** `Windows 10`, Python `3.11.9`, `torch 2.11.0+cu128`, `torchvision 0.26.0+cu128`, `ultralytics 8.4.250`, `opencv 5.1.0`, `scikit-learn 1.9.1`.
 
 ## 4. Biến độc lập
-Các công đoạn tuần tự trong pipeline V2 (`backend/vision/pipeline.py`).
+Các công đoạn tuần tự trong pipeline học sâu (`backend/vision/pipeline.py`).
 
 ## 5. Biến phụ thuộc
 Thời gian thực thi từng công đoạn (`ms`) ở mức Mean, Median (P50) và P95.
@@ -25,7 +27,7 @@ Thực hiện warm-up 5 lượt để nạp sẵn model và khởi tạo CUDA co
 Mean (ms), Median (ms), P95 (ms).
 
 ## 8. Kết quả
-Nguồn: `outputs/pipeline_latency_v2.json`, biểu đồ: [pipeline_latency_breakdown.png](file:///D:/XLA/TomatoVision/reports/charts/pipeline_latency_breakdown.png).
+Nguồn: `outputs/pipeline_latency_v2.json`, biểu đồ: [pipeline_latency_breakdown.png](charts/pipeline_latency_breakdown.png).
 
 | Công đoạn | Mean (ms) | Median (ms) | P95 (ms) | Tỷ trọng (theo Median) |
 |---|---:|---:|---:|---:|
@@ -51,3 +53,5 @@ Nguồn: `outputs/pipeline_latency_v2.json`, biểu đồ: [pipeline_latency_bre
 ## 10. Hạn chế và kết luận
 - **Hạn chế:** Phép đo được thực hiện trên laptop có GPU RTX 5060; trên máy chỉ có CPU, thời gian chạy `YOLO11n-seg` và `EfficientNet-B0` sẽ tăng lên đáng kể.
 - **Kết luận & hướng tối ưu:** Nếu muốn tăng tốc độ WebSocket lên trên `10 FPS`, điểm cần tối ưu trước tiên không phải là thay thế `YOLO11n-seg` hay `EfficientNet-B0`, mà là đặt `n_jobs=1` khi suy luận 1 mẫu cho `ExtraTrees` hoặc rút gọn bước `inpaint`/`defects` ở luồng realtime.
+
+Tên tệp JSON cục bộ lịch sử được giữ nguyên để đối chiếu với kết quả đã đo.

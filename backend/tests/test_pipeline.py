@@ -23,13 +23,13 @@ def test_pipeline_end_to_end_v2():
     mau = Path(__file__).resolve().parents[2] / "outputs/demo_samples/ripe_1_test_2_27.png"
     if mau.exists():
         anh = cv2.imread(str(mau))
-        kq = phan_tich_toan_dien(anh, px_cm=30.0, models=cac_mh)
-        assert "dien_tich_cm2" in kq["hinh_hoc"]
+        kq = phan_tich_toan_dien(anh, models=cac_mh)
+        assert kq["hinh_hoc"]["dien_tich_px2"] > 0
+        assert kq["hinh_hoc"]["duong_kinh_px"] > 0
         assert kq["do_chin"]["nhan"] in ("UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN")
         assert kq["chat_luong"]["nhan"] in ("Fresh", "Rotten", "UNCERTAIN")
         assert set(kq["anh_trung_gian"].keys()) == {
             "anh_goc",
             "mask",
             "tach_nen",
-            "overlay_khuyet_tat",
         }

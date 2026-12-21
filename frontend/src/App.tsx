@@ -1,67 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
-interface KetQuaDayDu {
-  do_chin: {
-    nhan: string
-    do_tin_cay: number
-    is_uncertain: boolean
-    ly_do: string | null
-    xac_suat: Record<string, number>
-  }
-  chat_luong: {
-    nhan: string
-    do_tin_cay: number
-    xac_suat: Record<string, number>
-    ly_do: string | null
-  }
-  hinh_hoc: {
-    mo_ta_hinh_dang: string
-  }
-  khuyet_tat: {
-    so_vung: number
-    ty_le_pct: number
-  }
-  tong_ms: number
-  anh_trung_gian: {
-    anh_goc: string
-    mask: string
-    tach_nen: string
-    overlay_khuyet_tat: string
-  }
-}
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 interface KetQuaRealtime {
   do_chin: string
   do_tin_cay_chin: number
   chat_luong: string
   do_tin_cay_cl: number
-  ty_le_khuyet_tat: number
   bbox: [number, number, number, number] | null
   tong_ms: number
   fps: number
   error?: string
 }
 
-const NHAN_DO_CHIN: Record<string, { ten: string; mau: string; thanh: string }> = {
+const NHAN_DO_CHIN: Record<string, { ten: string; mau: string }> = {
   UNRIPE: {
     ten: 'Chưa chín',
     mau: 'bg-emerald-50 text-emerald-800 border-emerald-300',
-    thanh: 'bg-emerald-600',
   },
   SEMI_RIPE: {
     ten: 'Đang chín',
     mau: 'bg-amber-50 text-amber-800 border-amber-300',
-    thanh: 'bg-amber-500',
   },
   RIPE: {
     ten: 'Chín',
     mau: 'bg-red-50 text-red-800 border-red-300',
-    thanh: 'bg-red-600',
   },
   UNCERTAIN: {
     ten: 'Chưa xác định',
     mau: 'bg-slate-100 text-slate-700 border-slate-300',
-    thanh: 'bg-slate-500',
   },
 }
 
@@ -100,14 +65,7 @@ function boPhieuDaSo(ds: string[]): string {
 }
 
 function App() {
-  const [tab, setTab] = useState<'don' | 'realtime'>('don')
   const [loiKetNoi, setLoiKetNoi] = useState(false)
-  const [tepAnh, setTepAnh] = useState<File | null>(null)
-  const [keoTha, setKeoTha] = useState(false)
-  const [dangXuLy, setDangXuLy] = useState(false)
-  const [loi, setLoi] = useState<string | null>(null)
-  const [kq, setKq] = useState<KetQuaDayDu | null>(null)
-
   const [dangQuet, setDangQuet] = useState(false)
   const [daHoanTat, setDaHoanTat] = useState(false)
   const [soKhungDaThu, setSoKhungDaThu] = useState(0)
@@ -125,11 +83,6 @@ function App() {
   const bboxMuotRef = useRef<[number, number, number, number] | null>(null)
   const demTrongRef = useRef(0)
 
-  const anhXemTruoc = useMemo(
-    () => (tepAnh ? URL.createObjectURL(tepAnh) : null),
-    [tepAnh]
-  )
-
   useEffect(() => {
     let hieuLuc = true
     fetch('/api/v1/health')
@@ -145,12 +98,6 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    return () => {
-      if (anhXemTruoc) URL.revokeObjectURL(anhXemTruoc)
-    }
-  }, [anhXemTruoc])
-
   const datLaiBoDemRt = useCallback(() => {
     boDemRtRef.current = []
     bboxMuotRef.current = null
@@ -162,9 +109,9 @@ function App() {
     dangQuetRef.current = false
     daHoanTatRef.current = false
     choPhanHoiRef.current = false
-    datLaiBoDemRt()
     setDangQuet(false)
     setDaHoanTat(false)
+    datLaiBoDemRt()
     if (wsRef.current) {
       wsRef.current.close()
       wsRef.current = null
@@ -187,12 +134,7 @@ function App() {
   async function batDauQuet() {
     setLoiRt(null)
     setKqRt(null)
-    setDaHoanTat(false)
     datLaiBoDemRt()
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setLoiRt('Trình duyệt không hỗ trợ mở camera trực tiếp.')
-      return
-    }
     try {
       const luong = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
@@ -302,17 +244,11 @@ function App() {
                   ? khungCl.reduce((s, x) => s + x.do_tin_cay_cl, 0) / khungCl.length
                   : boDem.reduce((s, x) => s + x.do_tin_cay_cl, 0) / boDem.length
 
-              const ktChot =
-                clChot === 'Rotten'
-                  ? Math.max(...boDem.map((x) => x.ty_le_khuyet_tat))
-                  : boDem.reduce((s, x) => s + x.ty_le_khuyet_tat, 0) / boDem.length
-
               setKqRt({
                 do_chin: chinChot,
                 do_tin_cay_chin: +xsChin.toFixed(4),
                 chat_luong: clChot,
                 do_tin_cay_cl: +xsCl.toFixed(4),
-                ty_le_khuyet_tat: +ktChot.toFixed(2),
                 bbox: bboxMuot,
                 tong_ms: data.tong_ms,
                 fps: data.fps,
@@ -329,23 +265,20 @@ function App() {
               do_tin_cay_cl: +(
                 boDem.reduce((s, x) => s + x.do_tin_cay_cl, 0) / boDem.length
               ).toFixed(4),
-              ty_le_khuyet_tat: +(
-                boDem.reduce((s, x) => s + x.ty_le_khuyet_tat, 0) / boDem.length
-              ).toFixed(2),
               bbox: bboxMuot,
               tong_ms: data.tong_ms,
               fps: data.fps,
             })
           }
         } catch {
-          setLoiRt('Phản hồi từ máy chủ không hợp lệ.')
+          setLoiRt('Dữ liệu phản hồi không hợp lệ')
         }
         if (dangQuetRef.current && !daHoanTatRef.current) {
           requestAnimationFrame(guiKhungHinh)
         }
       }
       ws.onerror = () => {
-        setLoiRt('Lỗi kết nối WebSocket thời gian thực.')
+        setLoiRt('Mất kết nối WebSocket tới máy chủ.')
         dungQuet()
       }
       ws.onclose = () => {
@@ -359,373 +292,140 @@ function App() {
     }
   }
 
-  function datTep(tep: File | null) {
-    setTepAnh(tep)
-    setKq(null)
-    setLoi(null)
-  }
-
-  async function phanTich(e: React.FormEvent) {
-    e.preventDefault()
-    if (!tepAnh) {
-      setLoi('Vui lòng chọn ảnh cà chua.')
-      return
-    }
-
-    setDangXuLy(true)
-    setLoi(null)
-    try {
-      const form = new FormData()
-      form.append('file', tepAnh)
-      const res = await fetch('/api/v1/analyze', { method: 'POST', body: form })
-      if (!res.ok) {
-        setKq(null)
-        setLoi(
-          res.status === 400
-            ? 'Không thể đọc ảnh. Vui lòng chọn ảnh khác.'
-            : 'Không thể phân tích ảnh. Vui lòng thử lại.'
-        )
-        return
-      }
-      const data: KetQuaDayDu = await res.json()
-      setLoiKetNoi(false)
-      setKq(data)
-    } catch {
-      setLoiKetNoi(true)
-      setKq(null)
-      setLoi('Không thể kết nối hệ thống.')
-    } finally {
-      setDangXuLy(false)
-    }
-  }
-
-  const ttChin = kq ? NHAN_DO_CHIN[kq.do_chin.nhan] || NHAN_DO_CHIN.UNCERTAIN : null
-  const ttCl = kq ? NHAN_CHAT_LUONG[kq.chat_luong.nhan] || NHAN_CHAT_LUONG.UNCERTAIN : null
-
   const rtChin = kqRt ? NHAN_DO_CHIN[kqRt.do_chin] || NHAN_DO_CHIN.UNCERTAIN : null
   const rtCl = kqRt ? NHAN_CHAT_LUONG[kqRt.chat_luong] || NHAN_CHAT_LUONG.UNCERTAIN : null
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 py-6 px-4">
-      <div className="max-w-5xl mx-auto space-y-5">
-        <header className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="min-h-screen bg-slate-50 text-slate-900 py-4 px-3 sm:py-6 sm:px-4">
+      <div className="max-w-3xl mx-auto space-y-4">
+        <header className="bg-white rounded-xl border border-slate-200 px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-red-600">
               TomatoVision
             </h1>
             <p className="text-sm text-slate-600">
-              Đánh giá độ chín, chất lượng và quét cà chua thời gian thực
+              Quét nhận dạng độ chín và chất lượng trái cà chua qua Camera
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  dungQuet()
-                  setTab('don')
-                }}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                  tab === 'don'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Phân tích ảnh
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('realtime')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md ${
-                  tab === 'realtime'
-                    ? 'bg-red-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                Quét trực tiếp (Camera)
-              </button>
-            </div>
-            {loiKetNoi && (
-              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
-                Không thể kết nối hệ thống.
-              </p>
-            )}
           </div>
         </header>
 
-        {tab === 'don' && (
-          <>
-            <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-              <form onSubmit={phanTich} className="space-y-4">
-                <div
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setKeoTha(true)
-                  }}
-                  onDragLeave={() => setKeoTha(false)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    setKeoTha(false)
-                    datTep(e.dataTransfer.files?.[0] || null)
-                  }}
-                  className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${
-                    keoTha ? 'border-red-500 bg-red-50' : 'border-slate-300 bg-slate-50'
-                  }`}
-                >
-                  <p className="text-sm text-slate-700 mb-3">
-                    Kéo thả ảnh vào đây hoặc chọn tệp ảnh một trái cà chua (JPG, PNG, WEBP)
-                  </p>
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                    <label className="w-full sm:w-auto inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-700 font-medium text-sm px-4 py-2 rounded-lg border border-red-200 cursor-pointer">
-                      {tepAnh ? 'Chọn lại ảnh' : 'Chọn ảnh'}
-                      <input
-                        type="file"
-                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                        onChange={(e) => {
-                          datTep(e.target.files?.[0] || null)
-                          e.target.value = ''
-                        }}
-                        className="sr-only"
-                      />
-                    </label>
-                    <button
-                      type="submit"
-                      disabled={!tepAnh || dangXuLy}
-                      className="w-full sm:w-auto bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-medium text-sm px-6 py-2 rounded-lg"
-                    >
-                      {dangXuLy ? 'Đang phân tích...' : 'Phân tích'}
-                    </button>
-                  </div>
-                  {tepAnh && (
-                    <p className="text-xs text-slate-600 mt-2 truncate">{tepAnh.name}</p>
-                  )}
-                </div>
-
-                {anhXemTruoc && !kq && (
-                  <img
-                    src={anhXemTruoc}
-                    alt="Ảnh xem trước"
-                    className="w-40 h-40 object-contain bg-slate-100 rounded-lg border border-slate-200"
-                  />
-                )}
-
-                {loi && (
-                  <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                    {loi}
-                  </p>
-                )}
-              </form>
-            </section>
-
-            {kq && ttChin && ttCl && (
-              <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 border-b border-slate-100 pb-5">
-                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                    <p className="text-xs font-medium text-slate-500">Độ chín</p>
-                    <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttChin.mau}`}>
-                      {ttChin.ten}
-                    </span>
-                    <p className="text-sm text-slate-700">
-                      Độ tin cậy: <strong>{pt(kq.do_chin.do_tin_cay)}</strong>
-                    </p>
-                    {kq.do_chin.ly_do && (
-                      <p className="text-xs text-amber-700">{kq.do_chin.ly_do}</p>
-                    )}
-                  </div>
-
-                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                    <p className="text-xs font-medium text-slate-500">Chất lượng bề mặt</p>
-                    <span className={`inline-block px-3 py-1 rounded-full text-base font-bold border ${ttCl.mau}`}>
-                      {ttCl.ten}
-                    </span>
-                    <p className="text-sm text-slate-700">
-                      Độ tin cậy: <strong>{pt(kq.chat_luong.do_tin_cay)}</strong>
-                    </p>
-                    {kq.chat_luong.ly_do && (
-                      <p className="text-xs text-amber-700">{kq.chat_luong.ly_do}</p>
-                    )}
-                  </div>
-
-                  <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-2">
-                    <p className="text-xs font-medium text-slate-500">Khuyết tật & Thời gian</p>
-                    <p className="text-sm text-slate-800">
-                      Vùng nghi ngờ: <strong>{kq.khuyet_tat.so_vung}</strong> ({kq.khuyet_tat.ty_le_pct}%)
-                    </p>
-                    <p className="text-sm text-slate-800">
-                      Hình dáng: <strong>{kq.hinh_hoc.mo_ta_hinh_dang}</strong>
-                    </p>
-                    <p className="text-xs text-slate-600">
-                      Tổng thời gian: <strong>{kq.tong_ms.toFixed(1)} ms</strong>
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {[
-                    { tieuDe: 'Ảnh gốc', src: kq.anh_trung_gian.anh_goc, nen: 'bg-slate-100' },
-                    { tieuDe: 'Mặt nạ phân vùng', src: kq.anh_trung_gian.mask, nen: 'bg-slate-900' },
-                    { tieuDe: 'Ảnh tách nền', src: kq.anh_trung_gian.tach_nen, nen: 'bg-slate-900' },
-                    { tieuDe: 'Vùng nghi ngờ khuyết tật', src: kq.anh_trung_gian.overlay_khuyet_tat, nen: 'bg-slate-100' },
-                  ].map((item) => (
-                    <div key={item.tieuDe} className="space-y-1.5 text-center">
-                      <p className="text-xs font-medium text-slate-700">{item.tieuDe}</p>
-                      <div className={`w-full h-44 ${item.nen} rounded-lg border border-slate-200 flex items-center justify-center p-1.5`}>
-                        <img
-                          src={item.src}
-                          alt={item.tieuDe}
-                          className="max-w-full max-h-full object-contain"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 space-y-3">
-                  <h3 className="text-sm font-semibold text-slate-800">Xác suất độ chín</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {(['UNRIPE', 'SEMI_RIPE', 'RIPE'] as const).map((ma) => {
-                      const tt = NHAN_DO_CHIN[ma]
-                      const val = kq.do_chin.xac_suat[ma] ?? 0
-                      return (
-                        <div key={ma} className="space-y-1">
-                          <div className="flex justify-between text-xs">
-                            <span>{tt.ten}</span>
-                            <span className="font-medium">{pt(val)}</span>
-                          </div>
-                          <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${tt.thanh}`}
-                              style={{ width: `${Math.max(0, Math.min(100, val * 100))}%` }}
-                            />
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              </section>
-            )}
-          </>
+        {loiKetNoi && (
+          <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 text-sm">
+            Không thể kết nối tới hệ thống phân tích hoặc mô hình chưa sẵn sàng.
+          </div>
         )}
 
-        {tab === 'realtime' && (
-          <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  Quét nhận dạng trực tiếp qua Camera
-                </h2>
-                <p className="text-sm text-slate-600">
-                  Hướng camera về phía trái cà chua để nhận diện độ chín và chất lượng theo thời gian thực.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {daHoanTat ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      dungQuet()
-                      setKqRt(null)
-                      setLoiRt(null)
-                      batDauQuet()
-                    }}
-                    className="bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-5 py-2 rounded-lg whitespace-nowrap"
-                  >
-                    Quét trái mới
-                  </button>
-                ) : !dangQuet ? (
-                  <button
-                    type="button"
-                    onClick={batDauQuet}
-                    className="bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-5 py-2 rounded-lg whitespace-nowrap"
-                  >
-                    Bắt đầu quét
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={dungQuet}
-                    className="bg-slate-800 hover:bg-slate-900 text-white font-medium text-sm px-5 py-2 rounded-lg whitespace-nowrap"
-                  >
-                    Dừng quét
-                  </button>
-                )}
-              </div>
+        <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-semibold text-slate-900">
+                Quét trực tiếp bằng Camera
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600">
+                Hướng camera vào một trái cà chua rõ nét để phân tích tự động trong 10 khung hình.
+              </p>
             </div>
+            <div className="flex items-center gap-2">
+              {daHoanTat ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    dungQuet()
+                    setKqRt(null)
+                    setLoiRt(null)
+                    batDauQuet()
+                  }}
+                  className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-5 py-2.5 rounded-lg whitespace-nowrap"
+                >
+                  Quét trái mới
+                </button>
+              ) : !dangQuet ? (
+                <button
+                  type="button"
+                  onClick={batDauQuet}
+                  className="w-full sm:w-auto bg-red-600 hover:bg-red-700 text-white font-medium text-sm px-5 py-2.5 rounded-lg whitespace-nowrap"
+                >
+                  Bắt đầu quét
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={dungQuet}
+                  className="w-full sm:w-auto bg-slate-800 hover:bg-slate-900 text-white font-medium text-sm px-5 py-2.5 rounded-lg whitespace-nowrap"
+                >
+                  Dừng quét
+                </button>
+              )}
+            </div>
+          </div>
 
-            {loiRt && (
-              <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                {loiRt}
+          {loiRt && (
+            <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {loiRt}
+            </p>
+          )}
+
+          <div className="relative w-full rounded-xl overflow-hidden bg-slate-900 border border-slate-200 aspect-video flex items-center justify-center">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className="w-full h-full object-contain"
+            />
+            {!dangQuet && !daHoanTat && (
+              <p className="absolute text-sm text-slate-300 px-4 text-center">
+                Nhấn &ldquo;Bắt đầu quét&rdquo; để mở camera
               </p>
             )}
+            {dangQuet && !daHoanTat && (
+              <div className="absolute bottom-2 left-2 right-2 bg-slate-900/80 rounded-lg px-3 py-2 space-y-1">
+                <div className="flex justify-between text-xs text-white">
+                  <span>Đang phân tích: {soKhungDaThu}/10 khung hình...</span>
+                  <span>{soKhungDaThu * 10}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all"
+                    style={{ width: `${soKhungDaThu * 10}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {(dangQuet || daHoanTat) && kqRt?.bbox && rtChin && rtCl && (
+              <div
+                className="absolute border-2 border-emerald-400 pointer-events-none rounded-md"
+                style={{
+                  left: `${kqRt.bbox[0] * 100}%`,
+                  top: `${kqRt.bbox[1] * 100}%`,
+                  width: `${kqRt.bbox[2] * 100}%`,
+                  height: `${kqRt.bbox[3] * 100}%`,
+                }}
+              >
+                <div className="absolute -top-7 left-0 bg-slate-900/85 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">
+                  {rtChin.ten} ({pt(kqRt.do_tin_cay_chin)}) · {rtCl.ten} ({pt(kqRt.do_tin_cay_cl)})
+                </div>
+              </div>
+            )}
+          </div>
 
-            <div className="relative w-full max-w-xl mx-auto rounded-xl overflow-hidden bg-slate-900 border border-slate-200 aspect-video flex items-center justify-center">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                className="w-full h-full object-contain"
-              />
-              {!dangQuet && !daHoanTat && (
-                <p className="absolute text-sm text-slate-300 px-4 text-center">
-                  Nhấn &ldquo;Bắt đầu quét&rdquo; để mở camera
-                </p>
-              )}
-              {dangQuet && !daHoanTat && (
-                <div className="absolute bottom-2 left-2 right-2 bg-slate-900/80 rounded-lg px-3 py-2 space-y-1">
-                  <div className="flex justify-between text-xs text-white">
-                    <span>Đang phân tích: {soKhungDaThu}/10 khung hình...</span>
-                    <span>{soKhungDaThu * 10}%</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-400 transition-all"
-                      style={{ width: `${soKhungDaThu * 10}%` }}
-                    />
-                  </div>
+          {kqRt && rtChin && rtCl && (
+            <div className="space-y-3">
+              {daHoanTat && (
+                <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-full">
+                  Đã hoàn tất phân tích
                 </div>
               )}
-              {(dangQuet || daHoanTat) && kqRt?.bbox && rtChin && rtCl && (
-                <div
-                  className="absolute border-2 border-emerald-400 pointer-events-none rounded-md"
-                  style={{
-                    left: `${kqRt.bbox[0] * 100}%`,
-                    top: `${kqRt.bbox[1] * 100}%`,
-                    width: `${kqRt.bbox[2] * 100}%`,
-                    height: `${kqRt.bbox[3] * 100}%`,
-                  }}
-                >
-                  <div className="absolute -top-7 left-0 bg-slate-900/85 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">
-                    {rtChin.ten} ({pt(kqRt.do_tin_cay_chin)}) · {rtCl.ten} ({pt(kqRt.do_tin_cay_cl)})
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {kqRt && rtChin && rtCl && (
-              <div className="space-y-3">
-                {daHoanTat && (
-                  <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold px-3 py-1.5 rounded-full">
-                    Đã hoàn tất phân tích
-                  </div>
-                )}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500">Độ chín</p>
-                  <p className="font-bold text-slate-900 mt-0.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                <div className={`border rounded-lg p-3 ${rtChin.mau}`}>
+                  <p className="text-xs opacity-75">Độ chín</p>
+                  <p className="font-bold mt-0.5">
                     {rtChin.ten} ({pt(kqRt.do_tin_cay_chin)})
                   </p>
                 </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500">Chất lượng</p>
-                  <p className="font-bold text-slate-900 mt-0.5">
+                <div className={`border rounded-lg p-3 ${rtCl.mau}`}>
+                  <p className="text-xs opacity-75">Chất lượng</p>
+                  <p className="font-bold mt-0.5">
                     {rtCl.ten} ({pt(kqRt.do_tin_cay_cl)})
-                  </p>
-                </div>
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-                  <p className="text-xs text-slate-500">Khuyết tật</p>
-                  <p className="font-bold text-slate-900 mt-0.5">
-                    {kqRt.ty_le_khuyet_tat}%
                   </p>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
@@ -734,11 +434,10 @@ function App() {
                     {kqRt.tong_ms} ms ({kqRt.fps} FPS)
                   </p>
                 </div>
-                </div>
               </div>
-            )}
-          </section>
-        )}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   )

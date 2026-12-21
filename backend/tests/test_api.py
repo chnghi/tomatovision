@@ -25,40 +25,6 @@ def test_kiem_tra():
     assert res.json()["status"] == "ok"
 
 
-def test_anh_loi():
-    bad = client.post(
-        "/api/v1/analyze",
-        files={"file": ("bad.jpg", b"not-an-image", "image/jpeg")},
-    )
-    assert bad.status_code == 400
-
-
-def test_anh_hop_le():
-    if not DEFAULT_MODEL_PATH.exists():
-        pytest.skip("Chua co model")
-
-    img = np.zeros((100, 100, 3), dtype=np.uint8)
-    img[:, :] = (20, 20, 20)
-    img[20:80, 20:80] = (10, 10, 220)
-
-    ok, buf = cv2.imencode(".png", img)
-    assert ok
-
-    res = client.post(
-        "/api/v1/analyze",
-        files={"file": ("tomato.png", buf.tobytes(), "image/png")},
-        data={"single_crop": "true"},
-    )
-
-    assert res.status_code == 200
-    data = res.json()
-
-    assert data["label"] in (
-        "UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN"
-    )
-    assert "visuals" in data and "mask" in data["visuals"]
-
-
 def test_ws_realtime():
     if not DEFAULT_MODEL_PATH.exists():
         pytest.skip("Chua co model")

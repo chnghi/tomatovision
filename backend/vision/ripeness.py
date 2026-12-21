@@ -23,6 +23,18 @@ DEFAULT_MODEL_PATH = (
 _CACHE_RIPENESS: dict[str, dict[str, Any]] = {}
 
 
+def toi_uu_suy_luan_don_le(mo_hinh: Any) -> Any:
+    if hasattr(mo_hinh, "n_jobs"):
+        mo_hinh.set_params(n_jobs=1)
+    if hasattr(mo_hinh, "named_steps"):
+        for step in mo_hinh.named_steps.values():
+            toi_uu_suy_luan_don_le(step)
+    if hasattr(mo_hinh, "estimators_"):
+        for est in mo_hinh.estimators_:
+            toi_uu_suy_luan_don_le(est)
+    return mo_hinh
+
+
 class RipenessPredictor:
     def __init__(
         self,
@@ -31,7 +43,9 @@ class RipenessPredictor:
     ) -> None:
         key = str(Path(model_path).resolve())
         if key not in _CACHE_RIPENESS:
-            _CACHE_RIPENESS[key] = joblib.load(model_path)
+            goi_nap = joblib.load(model_path)
+            toi_uu_suy_luan_don_le(goi_nap["model"])
+            _CACHE_RIPENESS[key] = goi_nap
         goi = _CACHE_RIPENESS[key]
         self.pipeline = goi["model"]
         self.model_name: str = goi["model_name"]
@@ -103,9 +117,9 @@ class RipenessPredictor:
             [[dac_trung[c] for c in self.feature_columns]],
             dtype=np.float64,
         )
-        nhan_goc = str(self.pipeline.predict(vector_dt)[0])
         mang_xs = self.pipeline.predict_proba(vector_dt)[0]
         ds_lop = list(self.pipeline.classes_)
+        nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
         xac_suat = {
             str(lop): float(mang_xs[ds_lop.index(lop)]) for lop in self.classes
         }

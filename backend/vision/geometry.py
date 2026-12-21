@@ -7,8 +7,6 @@ from backend.vision.segmentation import lay_contour
 
 def phan_tich_hinh_hoc(
     mask: np.ndarray,
-    px_cm: float | None = None,
-    ty_le_resize: float = 1.0,
 ) -> dict[str, object]:
     nhi_phan = np.where(mask > 0, 255, 0).astype(np.uint8)
     contour = lay_contour(nhi_phan)
@@ -69,17 +67,5 @@ def phan_tich_hinh_hoc(
         "ty_le_truc": round(ty_le_truc, 4),
         "mo_ta_hinh_dang": mo_ta,
     }
-
-    if px_cm is not None and px_cm > 0.0 and ty_le_resize > 0.0:
-        s = px_cm * ty_le_resize
-        kq.update(
-            {
-                "dien_tich_cm2": round(dt / (s * s), 3),
-                "chu_vi_cm": round(cv / s, 3),
-                "duong_kinh_cm": round(dk / s, 3),
-                "truc_lon_cm": round(truc_lon / s, 3),
-                "truc_nho_cm": round(truc_nho / s, 3),
-            }
-        )
 
     return kq

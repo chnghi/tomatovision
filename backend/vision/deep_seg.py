@@ -9,7 +9,7 @@ import torch
 from backend.vision.segmentation import lay_vung_lon_nhat
 
 MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
-DEFAULT_YOLO_SEG_PATH = MODELS_DIR / "yolo11n-seg.pt"
+DEFAULT_YOLO_SEG_PATH = MODELS_DIR / "yolo11n-seg-tomato.pt"
 
 _MODEL_SEG = None
 
@@ -25,7 +25,7 @@ def _nap_mo_hinh_seg():
     return _MODEL_SEG
 
 
-def phan_doan_deep(img: np.ndarray, conf: float = 0.25) -> np.ndarray:
+def phan_doan_deep(img: np.ndarray, conf: float = 0.20) -> np.ndarray:
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
 
@@ -40,14 +40,11 @@ def phan_doan_deep(img: np.ndarray, conf: float = 0.25) -> np.ndarray:
 
     r = ket_qua[0]
     masks_data = r.masks.data.cpu().numpy()
-    cls_ids = r.boxes.cls.cpu().numpy().astype(int) if r.boxes is not None else []
     dt_min = 0.01 * cao * rong
 
     mask_tot_nhat = None
     dt_max = 0
-    for i, m in enumerate(masks_data):
-        if i < len(cls_ids) and cls_ids[i] == 0:
-            continue
+    for m in masks_data:
         m_bin = cv2.resize(
             (m > 0.5).astype(np.uint8) * 255,
             (rong, cao),

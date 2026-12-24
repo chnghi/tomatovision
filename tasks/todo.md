@@ -1,9 +1,9 @@
 Danh sách công việc chi tiết: TomatoVision
 
-> **Phạm vi:** Kế hoạch lịch sử, giữ để đối chiếu quá trình thực hiện. Các mục tải ảnh, đo hình học và khuyết tật không thuộc ứng dụng cuối; xem [README](../README.md).
-Cập nhật: 29/11/2026 | Báo cáo cuối kỳ: 21/12/2026
+> **Phạm vi:** Theo dõi tiến độ toàn dự án (phần 1–5 là kế hoạch gốc giai đoạn đầu; mục 7 ghi nhận bản nâng cấp cuối ngày 24/12/2026). Xem hướng dẫn vận hành mới nhất tại [README](../README.md).
+Cập nhật: 24/12/2026
 Kế hoạch liên quan: tasks/plan.md
-Trạng thái: TV-01 đã hoàn thành phần chuẩn bị dữ liệu cơ bản và kiểm thử cục bộ; đang chờ commit, push, merge và bàn giao. Phân công đề xuất, cần cả nhóm thống nhất.
+Trạng thái: Đã hoàn tất hệ thống đánh giá cà chua nhiều quả từ video, hiển thị kết quả realtime trên video và xuất bằng chứng Grad-CAM cho quả hư; toàn bộ test backend và build frontend đã pass.
 0. Công việc chung và tiến độ hiện tại
 - [x] Khởi tạo GitHub, main/develop, README, .gitignore, .gitattributes.
 - [x] Khởi tạo Python 3.11, FastAPI, React + TypeScript + Vite + Tailwind CSS.
@@ -230,4 +230,15 @@ npm ci
 npm run lint
 npm run build
 npm run dev
-Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ add file đúng phạm vi task. CI không chạy huấn luyện toàn bộ Dataset. Các script mới và lệnh riêng theo task chỉ chạy được sau khi được triển khai.
+Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ add file đúng phạm vi task. CI không chạy huấn luyện toàn bộ Dataset.
+
+7. Giai đoạn nâng cấp Video nhiều quả và Bằng chứng quả hư (24/12/2026)
+- [x] Bổ sung `phan_doan_nhieu_qua` trong `backend/vision/deep_seg.py` (lọc `conf=0.45`, tỷ lệ cạnh và `solidity >= 0.65` để loại cành/lá).
+- [x] Bổ sung `du_doan_chat_luong_deep_batch` và `tao_gradcam_rotten` trong `backend/vision/deep_quality.py`.
+- [x] Bổ sung `_cat_crop_va_mask` và `_du_doan_do_chin_nhieu_mask` trong `backend/vision/pipeline.py` (chuẩn hóa crop 160/320px theo phân phối huấn luyện).
+- [x] Xây dựng `backend/vision/video_eval.py`: lấy mẫu khung hình đều (`cap.grab`), `IoUTracker` kết hợp độ lệch màu Lab `a*`, giữ track 1 khung khi `conf >= 0.75`, chốt độ chín 3 mức + Tươi/Hư (bắt hư 1 mặt) và xuất tối đa 3 bằng chứng ảnh/heatmap mỗi quả hư.
+- [x] Cập nhật `backend/app/main.py`: `POST /api/v1/analyze-video` (giới hạn 200 MB), `POST /api/v1/analyze-frame`, gỡ `/ws/realtime`.
+- [x] Cập nhật giao diện `frontend/src/App.tsx` và `frontend/src/VideoEvalPanel.tsx`: quay camera không giới hạn thời gian, tải video có sẵn, vẽ khung + nhãn trực tiếp trên video (không hiện phần trăm trên overlay), thống kê tổng quan và tải ảnh bằng chứng PNG.
+- [x] Dọn thư mục `models/` giữ đúng 3 checkpoint chính thức; cài đủ PyTorch CUDA + torchvision + ultralytics trong `.venv`.
+- [x] Thêm kiểm thử `backend/tests/test_video_eval.py` và cập nhật `backend/tests/test_api.py`; chạy pass toàn bộ `pytest`, `npm run lint`, `npm run build`.
+- [x] Cập nhật `README.md`, `tasks/plan.md`, `tasks/todo.md` và `TomatoVision_BaoCao.docx` (< 30 trang).

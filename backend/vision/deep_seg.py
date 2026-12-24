@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -62,3 +63,66 @@ def phan_doan_deep(img: np.ndarray, conf: float = 0.20) -> np.ndarray:
 
     mask_sach = lay_vung_lon_nhat(mask_tot_nhat)
     return mask_sach if np.any(mask_sach) else np.zeros((cao, rong), dtype=np.uint8)
+
+
+def phan_doan_nhieu_qua(
+    img: np.ndarray,
+    conf: float = 0.20,
+    min_area_ratio: float = 0.005,
+    imgsz: int = 320,
+) -> list[dict[str, Any]]:
+    if img is None or img.size == 0:
+        raise ValueError("Ảnh đầu vào rỗng")
+
+    cao, rong = img.shape[:2]
+    model = _nap_mo_hinh_seg()
+    thiet_bi = 0 if torch.cuda.is_available() else "cpu"
+    ket_qua = model.predict(
+        img, conf=conf, imgsz=imgsz, device=thiet_bi, verbose=False
+    )
+    if not ket_qua or ket_qua[0].masks is None:
+        return []
+
+    r = ket_qua[0]
+    masks_data = r.masks.data.cpu().numpy()
+    confs = (
+        r.boxes.conf.cpu().numpy().tolist()
+        if r.boxes is not None and r.boxes.conf is not None
+        else [1.0] * len(masks_data)
+    )
+    dt_min = min_area_ratio * cao * rong
+
+    danh_sach: list[dict[str, Any]] = []
+    for idx, m in enumerate(masks_data):
+        m_bin = cv2.resize(
+            (m > 0.5).astype(np.uint8) * 255,
+            (rong, cao),
+            interpolation=cv2.INTER_NEAREST,
+        )
+        mask_sach = lay_vung_lon_nhat(m_bin)
+        dt = int(np.count_nonzero(mask_sach))
+        if dt < dt_min:
+            continue
+        x, y, bw, bh = cv2.boundingRect(mask_sach)
+        if bh <= 0 or bw <= 0:
+            continue
+        aspect = bw / float(bh)
+        if aspect > 2.5 or aspect < 0.4:
+            continue
+        contours, _ = cv2.findContours(mask_sach, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        if contours:
+            c_lon = max(contours, key=cv2.contourArea)
+            hull_area = float(cv2.contourArea(cv2.convexHull(c_lon)))
+            if hull_area > 0 and (cv2.contourArea(c_lon) / hull_area) < 0.65:
+                continue
+        danh_sach.append(
+            {
+                "mask": mask_sach,
+                "bbox": (int(x), int(y), int(bw), int(bh)),
+                "conf": round(float(confs[idx]) if idx < len(confs) else 1.0, 4),
+                "area": dt,
+            }
+        )
+
+    danh_sach.sort(key=lambda item: item["area"], reverse=True)
+    return danh_sach

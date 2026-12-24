@@ -1,12 +1,7 @@
-import cv2
-import numpy as np
-import pytest
 from fastapi.testclient import TestClient
 
+from backend.app import main as app_main
 from backend.app.main import app
-from backend.vision.ripeness import DEFAULT_MODEL_PATH
-from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH
-from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH
 
 client = TestClient(app)
 
@@ -27,25 +22,84 @@ def test_kiem_tra():
     assert res.json()["status"] == "ok"
 
 
-def test_ws_realtime():
-    if not all(p.exists() for p in (DEFAULT_MODEL_PATH, DEFAULT_YOLO_SEG_PATH, DEFAULT_DEEP_QUALITY_PATH)):
-        pytest.skip("Chua co model")
+def test_analyze_video_validation():
+    res_bad = client.post(
+        "/api/v1/analyze-video",
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+    assert res_bad.status_code == 400
 
-    img = np.zeros((120, 120, 3), dtype=np.uint8)
-    img[:, :] = (20, 20, 20)
-    img[20:100, 20:100] = (15, 20, 210)
+    res_empty = client.post(
+        "/api/v1/analyze-video",
+        files={"file": ("empty.mp4", b"", "video/mp4")},
+    )
+    assert res_empty.status_code == 400
+
+
+def test_analyze_video_endpoint(monkeypatch):
+    fake_result = {
+        "tong_quan": {
+            "tong_so_qua": 1,
+            "so_qua_tuoi": 0,
+            "so_qua_hu": 1,
+            "phan_bo_do_chin": {"RIPE": 1, "SEMI_RIPE": 0, "UNRIPE": 0, "UNCERTAIN": 0},
+            "thoi_luong_s": 2.0,
+            "so_khung_phan_tich": 5,
+            "tong_ms": 120.0,
+        },
+        "danh_sach_qua": [],
+    }
+    monkeypatch.setattr(app_main, "_lay_models", lambda: {"ripeness": {}, "deep_quality": {}})
+    monkeypatch.setattr(app_main, "phan_tich_video", lambda _p, _m: fake_result)
+
+    res = client.post(
+        "/api/v1/analyze-video",
+        files={"file": ("clip.webm", b"fake-video-bytes", "video/webm")},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["tong_quan"]["tong_so_qua"] == 1
+    assert body["tong_quan"]["so_qua_hu"] == 1
+
+
+def test_analyze_frame_endpoint(monkeypatch):
+    import cv2
+    import numpy as np
+
+    res_empty = client.post(
+        "/api/v1/analyze-frame",
+        files={"file": ("empty.jpg", b"", "image/jpeg")},
+    )
+    assert res_empty.status_code == 400
+
+    img = np.full((120, 120, 3), 30, dtype=np.uint8)
     ok, buf = cv2.imencode(".jpg", img)
     assert ok
 
-    with client.websocket_connect("/ws/realtime") as ws:
-        ws.send_bytes(buf.tobytes())
-        d = ws.receive_json()
-        assert d["do_chin"] in ("UNRIPE", "SEMI_RIPE", "RIPE", "UNCERTAIN")
-        assert d["chat_luong"] in ("Fresh", "Rotten", "UNCERTAIN")
-        assert "fps" in d and "tong_ms" in d
-        assert d["bbox"] is None or len(d["bbox"]) == 4
+    monkeypatch.setattr(app_main, "_lay_models", lambda: {"ripeness": {}, "deep_quality": {}})
+    monkeypatch.setattr(
+        app_main,
+        "_phan_tich_khung_realtime",
+        lambda _anh, _m: {
+            "danh_sach_qua": [
+                {
+                    "do_chin": "RIPE",
+                    "do_tin_cay_chin": 0.9,
+                    "chat_luong": "Fresh",
+                    "do_tin_cay_cl": 0.95,
+                    "p_rotten": 0.05,
+                    "bbox": [0.1, 0.1, 0.4, 0.4],
+                }
+            ],
+            "tong_ms": 42.0,
+        },
+    )
 
-        ws.send_bytes(b"")
-        d_rong = ws.receive_json()
-        assert d_rong["do_chin"] == "UNCERTAIN"
-        assert d_rong["bbox"] is None
+    res = client.post(
+        "/api/v1/analyze-frame",
+        files={"file": ("frame.jpg", buf.tobytes(), "image/jpeg")},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data["danh_sach_qua"]) == 1
+    assert data["danh_sach_qua"][0]["do_chin"] == "RIPE"

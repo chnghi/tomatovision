@@ -1,12 +1,11 @@
 # Kế hoạch triển khai hệ thống TomatoVision
 
-> **Phạm vi:** Kế hoạch lịch sử, giữ để đối chiếu quá trình thực hiện. Các mục tải ảnh, đo hình học và khuyết tật không thuộc ứng dụng cuối; xem [README](../README.md).
+> **Phạm vi:** Tài liệu ghi nhận toàn bộ kế hoạch từ giai đoạn 1 (29/11/2026) tới bản nâng cấp cuối dùng video nhiều quả và xuất bằng chứng quả hư (24/12/2026). Chi tiết vận hành hiện tại xem [README](../README.md).
 
 **Đề tài:** Xây dựng hệ thống đánh giá và phân loại chất lượng ngoại quan của trái cà chua  
 **Môn học:** Xử lý ảnh số  
-**Ngày cập nhật:** 29/11/2026  
-**Báo cáo cuối kỳ (lần 3):** 21/12/2026  
-**Trạng thái:** Kế hoạch đề xuất sau kiểm kê dữ liệu, cần nhóm thống nhất phân công.
+**Ngày cập nhật:** 24/12/2026  
+**Trạng thái:** Đã hoàn tất triển khai bản nâng cấp Video (nhiều quả trong video, hiển thị realtime ngay trên video, đánh giá 3 mức độ chín + Tươi/Hư và xuất bằng chứng Grad-CAM cho quả hư).
 
 ## 1. Tổng quan hệ thống
 
@@ -230,15 +229,14 @@ Nghị cung cấp sớm quy ước img/mask, manifest và mẫu mask để Lộc
 
 Chỉ ngày 21/12 được xác định là hạn báo cáo cuối theo thông tin hiện có; các mốc còn lại là kế hoạch nội bộ. Ngày chính thức của lần báo cáo 1 và 2 cần đối chiếu lịch giảng viên; mỗi mốc báo cáo phải có sản phẩm và số liệu thật đã hoàn thành.
 
-### Trạng thái hiện tại
+### Trạng thái hiện tại (24/12/2026)
 
-- [x] Khởi tạo repository, main/develop, README, .gitignore.
-- [x] Khởi tạo Python/FastAPI, React/TypeScript/Vite/Tailwind, lint/build.
-- [x] CI cơ bản đã chạy thành công trên GitHub (kiểm thử API và frontend).
-- [x] Tải, tổ chức và kiểm kê 3 Dataset; xem ảnh mẫu/Polygon.
-- [ ] Xác nhận lại kết nối Frontend–Backend trên giao diện, kiểm tra CI Badge và quyền thành viên (chưa có xác nhận đầy đủ).
-- [ ] Chốt kế hoạch/phân công; tạo manifest sạch, chia dữ liệu.
-- [ ] Triển khai thuật toán, huấn luyện, đánh giá, tích hợp và hoàn thiện báo cáo.
+- [x] Khởi tạo repository, chuẩn hóa dữ liệu 3 bộ nguồn (`data/splits/`), kiểm thử tự động và CI.
+- [x] Huấn luyện và chốt 3 checkpoint triển khai chính thức trong `models/`: `yolo11n-seg-tomato.pt`, `ripeness_best_model.joblib`, `quality_deep_best.pt` (đã dọn các checkpoint đối chứng thừa).
+- [x] Nâng cấp sang luồng **Đánh giá Video nhiều quả**: `backend/vision/video_eval.py` (`IoUTracker` chống ghép nhầm khi chuyển cảnh bằng Lab `a*`, suy luận theo batch, lấy mẫu đều `cap.grab`), `tao_gradcam_rotten` xuất bằng chứng vùng hư cho từng quả `Rotten`.
+- [x] API FastAPI hiện hành: `GET /api/v1/health`, `POST /api/v1/analyze-frame` (vẽ kết quả realtime trực tiếp trên video khi quay/phát), `POST /api/v1/analyze-video` (giới hạn 200 MB); đã gỡ tab Quét Realtime WebSocket rời.
+- [x] Giao diện React ([VideoEvalPanel.tsx](../frontend/src/VideoEvalPanel.tsx)): quay camera không giới hạn thời gian, tải video có sẵn, vẽ khung + nhãn ngay trên video, thống kê tổng quan và tải ảnh bằng chứng PNG.
+- [x] Kiểm thử: `pytest backend/tests` pass toàn bộ, `npm run lint` và `npm run build` sạch lỗi.
 
 Quản lý công việc: `main` là bản ổn định, `develop` là nhánh tích hợp, `feature/tv-XX-*` cho từng task. Tạo Issue theo `todo.md`, review PR vào develop, CI xanh trước merge. Không push dữ liệu gốc. Không đưa MSSV hoặc thông tin cá nhân không cần thiết vào repository public. Tỷ lệ đóng góp và kết quả chỉ công bố theo thực tế.
 

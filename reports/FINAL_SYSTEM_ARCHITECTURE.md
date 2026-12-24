@@ -1,33 +1,36 @@
-# KIẾN TRÚC HỆ THỐNG TOMATOVISION ĐÓNG BĂNG (FINAL SYSTEM ARCHITECTURE)
+# KIẾN TRÚC HỆ THỐNG TOMATOVISION HIỆN HÀNH (FINAL SYSTEM ARCHITECTURE)
 
-**Nhánh:** `feat/banad` | **Phạm vi:** Ứng dụng quét camera đã đóng băng (không tải ảnh tĩnh, đo kích thước hay khoanh vùng khuyết tật).
+**Nhánh:** `main` | **Phạm vi:** Ứng dụng đánh giá nhiều trái cà chua từ video (quay trực tiếp không giới hạn thời gian hoặc tải file), hiển thị kết quả trực tiếp ngay trên video và xuất bằng chứng Grad-CAM cho quả hư.
 
 ---
 
-## 1. Sơ đồ luồng xử lý tổng thể
+## 1. Vị trí trong giải pháp tổng thể sản xuất
+
+Hệ thống được định vị trong dây chuyền phân loại cà chua sau thu hoạch gồm 5 khối:
+1. **Khối 1 (Cơ khí & thu nhận — ngoài phạm vi):** băng chuyền xoay trái, buồng sáng khuếch tán, camera RGB.
+2. **Khối 2 (Lõi Thị giác máy tính & AI — đóng góp chính):** phân đoạn & theo dõi đa quả (`deep_seg.py`, `video_eval.py`), phân loại độ chín 3 mức theo batch (`defects.py`, `features.py`, `ripeness.py`, `pipeline.py`), phân loại chất lượng `Fresh`/`Rotten` & xuất bằng chứng `Grad-CAM` (`deep_quality.py`).
+3. **Khối 3 (Ứng dụng QC Web — hỗ trợ kiểm chứng):** `backend/app/main.py` (FastAPI) và `frontend/src/VideoEvalPanel.tsx` (React/TypeScript).
+4. **Khối 4–5 (Điều khiển PLC/tay gạt & ERP — hướng mở rộng):** nhận kết quả JSON từ API để phân nhánh cơ khí và truy xuất lô hàng.
+
+## 2. Sơ đồ luồng xử lý lõi
 
 ```mermaid
-flowchart TD
-    IN["Khung hình Camera (BGR)"] --> RES["Tiền xử lý: resize_anh (max_size=320)"]
-    RES --> SEG["Phân đoạn: YOLO11n-seg-tomato (imgsz=320, conf=0.20, 0: tomato)"]
-    SEG -->|Mask rỗng| UNK["Trả về UNCERTAIN"]
-    SEG -->|Mask hợp lệ| INP["Khử lóa: khu_choi_inpaint (INPAINT_TELEA)"]
-    INP --> FEAT["Trích xuất 69 đặc trưng (62 màu + 2 gradient + 5 hình dạng)"]
-    FEAT --> RIP["Phân loại độ chín: SoftVotingTop3 (ExtraTrees n_jobs=1 + HistGB + SVM)"]
-    SEG --> CROP["Che nền đen + Cắt crop padding 0.08 + Resize 224x224"]
-    CROP --> QUA["Phân loại chất lượng: EfficientNet-B0 (Fresh / Rotten)"]
-    RIP --> OUT["WebSocket /ws/realtime + Tổng hợp 10 khung hình"]
-    QUA --> OUT
+flowchart LR
+    IN["Video đầu vào<br/>(Quay camera / Tải file)"] --> SEG["Tách khung cap.grab<br/>& YOLO11n-seg (nhiều quả)"]
+    SEG --> TRK["Theo dõi quả<br/>(IoU + Lab a*)"]
+    TRK --> RIP["Độ chín (Batch)<br/>Khử chói · 69 ĐT · SoftVotingTop3"]
+    TRK --> QUA["Chất lượng (Batch)<br/>Crop 224x224 · EfficientNet-B0"]
+    RIP --> AGG["Tổng hợp theo quả<br/>& Overlay trực tiếp trên video"]
+    QUA --> AGG
+    AGG --> CAM["Bằng chứng Grad-CAM<br/>(nếu quả hư, tải PNG)"]
 ```
 
----
+## 3. Thành phần & Checkpoints chính thức
 
-## 2. Thành phần & Checkpoints chính thức (Đã đóng băng)
-
-| Thành phần | Module cài đặt | Tệp checkpoint & SHA256 | Tham số chính |
+| Thành phần | Module cài đặt | Tệp checkpoint | Tham số chính |
 |---|---|---|---|
-| Phân đoạn trái cà chua | `backend/vision/deep_seg.py` | `models/yolo11n-seg-tomato.pt` (`5.74 MB`)<br>`SHA256: 6063005fba9b2b6709a032859902efd8fbf405ba7f5dd8cffef2afdb533e2d15` | `imgsz=320`, `conf=0.20`, lớp `0: tomato`, chọn mask lớn nhất $\ge 1\%$ + thành phần liên thông lớn nhất |
-| Phân loại độ chín | `backend/vision/ripeness.py`, `features.py`, `pipeline.py` | `models/ripeness_best_model.joblib` (`90.90 MB`)<br>`SHA256: ebf7509343cfbc5935e4f2c38117aa2779d89c25c0c0eb4e41de9a33154d59a7` | `SoftVotingTop3` (`ExtraTrees n_jobs=1` + `HistGB` + `Calibrated SVM`), 69 đặc trưng, `predict_proba` 1 lần |
-| Phân loại chất lượng | `backend/vision/deep_quality.py` | `models/quality_deep_best.pt` (`15.59 MB`)<br>`SHA256: bd5f0fd2d1e078ac23660bca713fd98e7f46490355b46bae6a3a821372dfbd91` | `EfficientNet-B0`, `224×224`, che nền đen + padding `0.08`, ImageNet Normalize |
-| Khử phản quang & Kiểm thử đơn ảnh | `backend/vision/defects.py` (`khu_choi_inpaint`), `geometry.py`, `pipeline.py` | Không dùng model học máy | Giữ `khu_choi_inpaint` cho khử chói trước trích 69 đặc trưng và các hàm đơn ảnh phục vụ kiểm thử/tái lập; đã loại bỏ khoanh vùng khuyết tật khỏi UI/API. |
-| API & Camera | `backend/app/main.py`, `frontend/src/App.tsx` | — | `GET /api/v1/health`, `WS /ws/realtime` (chỉ còn chế độ quét Camera 10 khung hình, `>= 4/10` `Rotten`). |
+| Phân đoạn nhiều quả | `backend/vision/deep_seg.py` | `models/yolo11n-seg-tomato.pt` (`6,0 MB`) | Lớp `0: tomato`; video `imgsz=640, conf=0,45`; overlay `imgsz=320, conf=0,45`; lọc tỷ lệ cạnh `0,4–2,5` và `solidity >= 0,65` |
+| Theo dõi & đánh giá video | `backend/vision/video_eval.py` | — | `cap.grab()` tối đa 24 khung; `IoUTracker` (`IoU >= 0,25`, `Lab a* <= 22,0`); chốt hư nếu `>= 2` khung `p_rotten >= 0,65` hoặc `>= 1` khung `>= 0,85` |
+| Phân loại độ chín | `backend/vision/ripeness.py`, `features.py`, `pipeline.py`, `defects.py` | `models/ripeness_best_model.joblib` (`95,3 MB`) | Crop chuẩn hóa 160/320px, khử chói Telea, 69 đặc trưng, `SoftVotingTop3` dự đoán theo batch |
+| Phân loại chất lượng & Grad-CAM | `backend/vision/deep_quality.py` | `models/quality_deep_best.pt` (`16,3 MB`) | `EfficientNet-B0` theo batch (`224×224`, che nền đen, padding `0,08`); `tao_gradcam_rotten` trên `features[-1]` cho tối đa 3 mốc bằng chứng/quả hư |
+| API & Giao diện Web | `backend/app/main.py`, `frontend/src/App.tsx`, `VideoEvalPanel.tsx` | — | `GET /api/v1/health`, `POST /api/v1/analyze-frame`, `POST /api/v1/analyze-video` (tối đa 200 MB); tự động phát video kèm overlay không phần trăm |

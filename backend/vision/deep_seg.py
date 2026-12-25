@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 from typing import Any
 
 import cv2
@@ -13,6 +14,7 @@ MODELS_DIR = Path(__file__).resolve().parents[2] / "models"
 DEFAULT_YOLO_SEG_PATH = MODELS_DIR / "yolo11n-seg-tomato.pt"
 
 _MODEL_SEG = None
+_YOLO_LOCK = threading.Lock()
 
 
 def _nap_mo_hinh_seg():
@@ -31,11 +33,12 @@ def phan_doan_deep(img: np.ndarray, conf: float = 0.20) -> np.ndarray:
         raise ValueError("Ảnh đầu vào rỗng")
 
     cao, rong = img.shape[:2]
-    model = _nap_mo_hinh_seg()
     thiet_bi = 0 if torch.cuda.is_available() else "cpu"
-    ket_qua = model.predict(
-        img, conf=conf, imgsz=320, device=thiet_bi, verbose=False
-    )
+    with _YOLO_LOCK:
+        model = _nap_mo_hinh_seg()
+        ket_qua = model.predict(
+            img, conf=conf, imgsz=320, device=thiet_bi, verbose=False
+        )
     if not ket_qua or ket_qua[0].masks is None:
         return np.zeros((cao, rong), dtype=np.uint8)
 
@@ -75,11 +78,12 @@ def phan_doan_nhieu_qua(
         raise ValueError("Ảnh đầu vào rỗng")
 
     cao, rong = img.shape[:2]
-    model = _nap_mo_hinh_seg()
     thiet_bi = 0 if torch.cuda.is_available() else "cpu"
-    ket_qua = model.predict(
-        img, conf=conf, imgsz=imgsz, device=thiet_bi, verbose=False
-    )
+    with _YOLO_LOCK:
+        model = _nap_mo_hinh_seg()
+        ket_qua = model.predict(
+            img, conf=conf, imgsz=imgsz, device=thiet_bi, verbose=False
+        )
     if not ket_qua or ket_qua[0].masks is None:
         return []
 

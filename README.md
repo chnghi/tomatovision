@@ -24,10 +24,10 @@ flowchart TD
 ## Pipeline xử lý chính thức
 
 1. **Phân đoạn nhiều quả (`backend/vision/deep_seg.py`)**: Dùng `models/yolo11n-seg-tomato.pt` (`phan_doan_nhieu_qua`, lớp `0: tomato`, lọc tỷ lệ cạnh và độ đặc `solidity >= 0.65` để loại cành/lá). Video dùng `imgsz=640, conf=0.45`; khung realtime trên video dùng `imgsz=320, conf=0.45`.
-2. **Theo dõi từng quả trong video (`backend/vision/video_eval.py`)**: `IoUTracker` ghép nối từng quả qua các khung hình dựa trên `IoU >= 0.25` kết hợp kiểm tra độ lệch màu CIELAB kênh `a*` (`<= 22.0`) để không ghép nhầm quả xanh và quả đỏ khi video chuyển cảnh.
-3. **Phân loại độ chín theo batch (`backend/vision/ripeness.py`, `features.py`, `pipeline.py`)**: Crop sát từng quả (padding 10%), khử phản quang `INPAINT_TELEA`, rút 69 đặc trưng màu/gradient/hình dạng và dự đoán 3 lớp `UNRIPE`, `SEMI_RIPE`, `RIPE` bằng `SoftVotingTop3` (`models/ripeness_best_model.joblib`).
-4. **Phân loại chất lượng & bằng chứng Grad-CAM (`backend/vision/deep_quality.py`)**: Dự đoán theo batch `Fresh` / `Rotten` bằng `EfficientNet-B0` (`models/quality_deep_best.pt`). Quả bị chốt `Rotten` nếu có ít nhất 2 khung đạt `p_rotten >= 0.65` hoặc 1 khung đạt `p_rotten >= 0.85` (bắt được quả chỉ hư một mặt). Với mỗi quả hư, hệ thống xuất tối đa 3 mốc thời gian kèm ảnh khung hình khoanh vùng và bản đồ nhiệt Grad-CAM (`tao_gradcam_rotten`) cho phép tải PNG.
-5. **Hiển thị trực tiếp trên video (`frontend/src/VideoEvalPanel.tsx`)**: Khi quay camera (không giới hạn thời gian) hoặc phát video đã tải lên, trình duyệt gửi khung hình về `/api/v1/analyze-frame` để vẽ khung và nhãn (`#ID · Độ chín · Chất lượng`) ngay trên video.
+2. **Theo dõi từng quả trong video (`backend/vision/video_eval.py`)**: `IoUTracker` dùng thuật toán ghép tối ưu **Hungarian (`scipy.optimize.linear_sum_assignment`)** kết hợp `IoU >= 0,25`, khoảng cách tâm chuẩn hóa (`<= 1,15` đường chéo bbox cho quả di chuyển nhanh) và độ lệch màu CIELAB kênh `a*` (`<= 22,0`) để giảm 91% phân mảnh track (từ 57 xuống 5 track 1 khung) và không ghép nhầm khi chuyển cảnh.
+3. **Phân loại độ chín theo batch (`backend/vision/ripeness.py`, `features.py`, `pipeline.py`)**: Crop sát từng quả (padding 10%, chuẩn hóa `160 px` — đồng thuận 98,33% với `320 px` và nhanh hơn 26%), khử phản quang `INPAINT_TELEA`, rút 69 đặc trưng màu/gradient/hình dạng và dự đoán 3 lớp `UNRIPE`, `SEMI_RIPE`, `RIPE` bằng `SoftVotingTop3` (`models/ripeness_best_model.joblib`).
+4. **Phân loại chất lượng, khóa luồng & bằng chứng Grad-CAM (`backend/vision/deep_quality.py`)**: Dự đoán theo batch `Fresh` / `Rotten` bằng `EfficientNet-B0` (`models/quality_deep_best.pt`) có `threading.Lock` bảo vệ chống xung đột khi chạy Grad-CAM song song với `/api/v1/analyze-frame`. Quy tắc chốt chất lượng phân tách rõ `Rotten`, `Fresh` và `UNCERTAIN` (tránh ca biên 1 khung 84% bị chốt Fresh 16%). Với mỗi quả hư, xuất tối đa 3 mốc thời gian kèm ảnh khung khoanh vùng và bản đồ nhiệt Grad-CAM.
+5. **Hiển thị trực tiếp trên video (`frontend/src/VideoEvalPanel.tsx`)**: Khi quay camera (không giới hạn thời gian) hoặc phát video đã tải lên, trình duyệt gửi khung hình về `/api/v1/analyze-frame`, gán **Track ID xuyên suốt** (`#ID · Độ chín · Chất lượng`) ngay trên video.
 
 ## Ba file model cần có trong `models/`
 
@@ -92,7 +92,7 @@ Mở URL `https://...trycloudflare.com` được cấp. Cần cài `cloudflared`
 | Chất lượng end-to-end trên 2 video Val (337 frames) | 336/337 đúng, Accuracy 99.70%; chưa có tập Test độc lập |
 | Phân tích video nhiều quả (48,48s, 24 khung, GTX 1650) | Chạy độc lập 9,08s; chạy E2E trình duyệt song song `/analyze-frame` + `/analyze-video`: 12,94s (71/71 `Chưa chín`/`Tươi`, overlay 322–383 ms/khung, 0 lỗi console) |
 
-Chi tiết thực nghiệm: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md).
+Chi tiết thực nghiệm: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [đối chứng tham số video](reports/VIDEO_UPGRADE_EXPERIMENTS.md), [bảng kê video kiểm thử](data/external/video_eval_manifest.csv), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md).
 
 ## Kiểm thử
 

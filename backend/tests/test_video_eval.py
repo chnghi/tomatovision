@@ -47,6 +47,12 @@ def test_iou_tracker_nhieu_qua():
     ids_red = tracker.update([(12, 11, 40, 40)], lab_as=[165.0])
     assert ids_red[0] != ids_green[0]
 
+    # Fast motion (IoU == 0, but centroid distance <= 1.15*diag and same color) keeps same ID
+    fast_tracker = IoUTracker(iou_threshold=0.25, max_missed=2)
+    f1 = fast_tracker.update([(10, 10, 40, 40)], lab_as=[155.0])
+    f2 = fast_tracker.update([(52, 10, 40, 40)], lab_as=[156.0])
+    assert f1 == f2
+
 
 def test_bo_phieu_do_chin():
     nhan, conf = bo_phieu_do_chin(
@@ -74,6 +80,18 @@ def test_chot_chat_luong_hu_mot_mat():
     assert cl3 == "Fresh"
     assert so_hu3 == 0
     assert conf3 > 0.8
+
+    # Edge case: single frame 84% Rotten must be Rotten, NEVER Fresh 16%
+    cl4, conf4, so_hu4 = chot_chat_luong([0.84])
+    assert cl4 == "Rotten" and conf4 == 0.84 and so_hu4 == 1
+
+    # Edge case: 1 borderline 78% frame among clean frames -> UNCERTAIN (not Fresh)
+    cl5, _, _ = chot_chat_luong([0.10, 0.78, 0.12, 0.08])
+    assert cl5 == "UNCERTAIN"
+
+    # Edge case: mean_p >= 0.50 -> Rotten
+    cl6, _, _ = chot_chat_luong([0.55, 0.52])
+    assert cl6 == "Rotten"
 
 
 def test_chon_khung_bang_chung_gian_cach():
@@ -174,6 +192,32 @@ def test_tao_gradcam_rotten_smoke():
     out = tao_gradcam_rotten(img, mask, model_bundle=bundle)
     assert out.ndim == 3 and out.shape[2] == 3 and out.dtype == np.uint8
     assert out.size > 0
+
+
+def test_gradcam_and_batch_inference_thread_safe():
+    from concurrent.futures import ThreadPoolExecutor
+    from backend.vision.deep_quality import du_doan_chat_luong_deep_batch
+
+    img = np.full((120, 120, 3), 40, dtype=np.uint8)
+    mask = np.zeros((120, 120), dtype=np.uint8)
+    cv2.circle(img, (60, 60), 30, (25, 35, 190), -1)
+    cv2.circle(mask, (60, 60), 30, 255, -1)
+
+    net = tao_backbone_chat_luong(num_classes=2, pretrained=False).eval()
+    bundle = {"net": net, "device": torch.device("cpu"), "classes": ["Fresh", "Rotten"]}
+
+    def run_cam(_i: int):
+        res = tao_gradcam_rotten(img, mask, model_bundle=bundle)
+        assert res.shape[2] == 3
+
+    def run_inf(_i: int):
+        res = du_doan_chat_luong_deep_batch(img, [mask], model_bundle=bundle)
+        assert len(res) == 1
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        futs = [pool.submit(run_cam if i % 2 == 0 else run_inf, i) for i in range(8)]
+        for f in futs:
+            f.result()
 
 
 def test_do_chin_qua_nho_trong_khung_hinh_lon():

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import threading
 from typing import Any
 
 import cv2
@@ -24,6 +25,7 @@ _CHUAN_HOA = transforms.Compose(
 )
 
 _CACHE_DEEP_QUALITY: dict[str, Any] = {}
+_DEEP_QUALITY_LOCK = threading.Lock()
 
 
 def tao_backbone_chat_luong(num_classes: int = 2, pretrained: bool = False) -> nn.Module:
@@ -133,9 +135,10 @@ def du_doan_chat_luong_deep(
     rgb = cv2.cvtColor(crop, cv2.COLOR_BGR2RGB)
     x = _CHUAN_HOA(rgb).unsqueeze(0).to(thiet_bi)
 
-    with torch.no_grad():
-        logits = net(x)
-        probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
+    with _DEEP_QUALITY_LOCK:
+        with torch.no_grad():
+            logits = net(x)
+            probs = torch.softmax(logits, dim=1)[0].cpu().numpy()
 
     xac_suat = {ds_lop[i]: float(probs[i]) for i in range(len(ds_lop))}
     p_rotten = float(xac_suat.get("Rotten", 0.0))
@@ -194,9 +197,10 @@ def du_doan_chat_luong_deep_batch(
 
     if tensors:
         batch = torch.stack(tensors, dim=0).to(thiet_bi)
-        with torch.no_grad():
-            logits = net(batch)
-            probs_all = torch.softmax(logits, dim=1).cpu().numpy()
+        with _DEEP_QUALITY_LOCK:
+            with torch.no_grad():
+                logits = net(batch)
+                probs_all = torch.softmax(logits, dim=1).cpu().numpy()
 
         for pos, idx_orig in enumerate(valid_indices):
             probs = probs_all[pos]
@@ -245,19 +249,20 @@ def tao_gradcam_rotten(
         out.retain_grad()
         acts.append(out)
 
-    handle = net.features[-1].register_forward_hook(_luu_act)
-    try:
-        with torch.enable_grad():
+    with _DEEP_QUALITY_LOCK:
+        handle = net.features[-1].register_forward_hook(_luu_act)
+        try:
+            with torch.enable_grad():
+                net.zero_grad(set_to_none=True)
+                logits = net(x)
+                logits[0, idx_rotten].backward()
+            if not acts or acts[0].grad is None:
+                return crop
+            act = acts[0].detach()
+            grad = acts[0].grad.detach()
+        finally:
+            handle.remove()
             net.zero_grad(set_to_none=True)
-            logits = net(x)
-            logits[0, idx_rotten].backward()
-        if not acts or acts[0].grad is None:
-            return crop
-        act = acts[0].detach()
-        grad = acts[0].grad.detach()
-    finally:
-        handle.remove()
-        net.zero_grad(set_to_none=True)
 
     weights = grad.mean(dim=(2, 3), keepdim=True)
     cam = torch.relu((weights * act).sum(dim=1)).squeeze(0).cpu().numpy()

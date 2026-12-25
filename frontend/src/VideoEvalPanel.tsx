@@ -35,12 +35,78 @@ export interface KetQuaVideo {
 }
 
 interface QuaRealtimeOverlay {
+  trackId: number
   do_chin: string
   do_tin_cay_chin: number
   chat_luong: string
   do_tin_cay_cl: number
   p_rotten: number
   bbox: [number, number, number, number]
+}
+
+interface OverlayTrackState {
+  nextId: number
+  tracks: { id: number; bbox: [number, number, number, number]; missed: number }[]
+}
+
+function tinhIouBox(
+  a: [number, number, number, number],
+  b: [number, number, number, number]
+): number {
+  const ix1 = Math.max(a[0], b[0])
+  const iy1 = Math.max(a[1], b[1])
+  const ix2 = Math.min(a[0] + a[2], b[0] + b[2])
+  const iy2 = Math.min(a[1] + a[3], b[1] + b[3])
+  const inter = Math.max(0, ix2 - ix1) * Math.max(0, iy2 - iy1)
+  if (inter <= 0) return 0
+  const union = a[2] * a[3] + b[2] * b[3] - inter
+  return union > 0 ? inter / union : 0
+}
+
+function ganTrackIdOverlay(
+  raw: Omit<QuaRealtimeOverlay, 'trackId'>[],
+  state: OverlayTrackState
+): QuaRealtimeOverlay[] {
+  const pairs: { score: number; detIdx: number; trkIdx: number }[] = []
+  for (let i = 0; i < raw.length; i++) {
+    const a = raw[i].bbox
+    const acx = a[0] + a[2] * 0.5
+    const acy = a[1] + a[3] * 0.5
+    for (let j = 0; j < state.tracks.length; j++) {
+      const b = state.tracks[j].bbox
+      const iou = tinhIouBox(a, b)
+      const diag = 0.5 * (Math.hypot(a[2], a[3]) + Math.hypot(b[2], b[3]))
+      const dist = Math.hypot(acx - (b[0] + b[2] * 0.5), acy - (b[1] + b[3] * 0.5)) / Math.max(diag, 1e-4)
+      if (iou >= 0.2 || dist <= 0.9) {
+        pairs.push({ score: iou * 0.7 + Math.max(0, 1 - dist) * 0.3, detIdx: i, trkIdx: j })
+      }
+    }
+  }
+  pairs.sort((x, y) => y.score - x.score)
+
+  const detToId = new Map<number, number>()
+  const usedTrk = new Set<number>()
+  for (const p of pairs) {
+    if (detToId.has(p.detIdx) || usedTrk.has(p.trkIdx)) continue
+    usedTrk.add(p.trkIdx)
+    const trk = state.tracks[p.trkIdx]
+    trk.bbox = raw[p.detIdx].bbox
+    trk.missed = 0
+    detToId.set(p.detIdx, trk.id)
+  }
+
+  state.tracks = state.tracks
+    .map((t, idx) => (usedTrk.has(idx) ? t : { ...t, missed: t.missed + 1 }))
+    .filter((t) => t.missed <= 3)
+
+  return raw.map((item, idx) => {
+    let id = detToId.get(idx)
+    if (id === undefined) {
+      id = state.nextId++
+      state.tracks.push({ id, bbox: item.bbox, missed: 0 })
+    }
+    return { ...item, trackId: id }
+  })
 }
 
 interface VideoEvalPanelProps {
@@ -102,6 +168,7 @@ export function VideoEvalPanel({
   const chunksRef = useRef<Blob[]>([])
   const timerRef = useRef<number | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const overlayTrackerRef = useRef<OverlayTrackState>({ nextId: 1, tracks: [] })
 
   const capNhatVungVideo = useCallback((video: HTMLVideoElement | null) => {
     if (!video || !video.videoWidth || !video.videoHeight || !video.clientWidth || !video.clientHeight) return
@@ -164,7 +231,8 @@ export function VideoEvalPanel({
             })
             if (!biHuy && res.ok) {
               const data = await res.json()
-              setQuaTrenVideo(data.danh_sach_qua || [])
+              const rawList = (data.danh_sach_qua || []) as Omit<QuaRealtimeOverlay, 'trackId'>[]
+              setQuaTrenVideo(ganTrackIdOverlay(rawList, overlayTrackerRef.current))
               setMsKhung(typeof data.tong_ms === 'number' ? data.tong_ms : null)
             }
           } catch {
@@ -261,6 +329,7 @@ export function VideoEvalPanel({
     setLoi(null)
     setKetQua(null)
     setQuaTrenVideo([])
+    overlayTrackerRef.current = { nextId: 1, tracks: [] }
     setMsKhung(null)
     setDangPhat(false)
     setGiayQuay(0)
@@ -322,6 +391,7 @@ export function VideoEvalPanel({
     if (!file) return
     dongCamera()
     setQuaTrenVideo([])
+    overlayTrackerRef.current = { nextId: 1, tracks: [] }
     setDangPhat(false)
     void guiVideoPhanTich(file, file.name)
   }
@@ -438,13 +508,13 @@ export function VideoEvalPanel({
           </div>
         )}
         {(dangQuay || dangPhat) &&
-          quaTrenVideo.map((q, idx) => {
+          quaTrenVideo.map((q) => {
             const qChin = nhanDoChin[q.do_chin] || nhanDoChin.UNCERTAIN
             const qCl = nhanChatLuong[q.chat_luong] || nhanChatLuong.UNCERTAIN
             const laHu = q.chat_luong === 'Rotten'
             return (
               <div
-                key={idx}
+                key={q.trackId}
                 className={`absolute border-2 pointer-events-none rounded-md ${
                   laHu ? 'border-rose-500' : 'border-emerald-400'
                 }`}
@@ -456,7 +526,7 @@ export function VideoEvalPanel({
                 }}
               >
                 <div className="absolute -top-6 left-0 bg-slate-900/85 text-white text-[11px] px-2 py-0.5 rounded whitespace-nowrap">
-                  #{idx + 1} · {qChin.ten} · {qCl.ten}
+                  #{q.trackId} · {qChin.ten} · {qCl.ten}
                 </div>
               </div>
             )
@@ -480,15 +550,15 @@ export function VideoEvalPanel({
           </div>
           {quaTrenVideo.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {quaTrenVideo.map((q, idx) => {
+              {quaTrenVideo.map((q) => {
                 const qChin = nhanDoChin[q.do_chin] || nhanDoChin.UNCERTAIN
                 const qCl = nhanChatLuong[q.chat_luong] || nhanChatLuong.UNCERTAIN
                 return (
                   <div
-                    key={idx}
+                    key={q.trackId}
                     className="inline-flex items-center gap-1.5 bg-white border border-slate-200 rounded-md px-2.5 py-1 text-xs"
                   >
-                    <span className="font-semibold text-slate-800">#{idx + 1}</span>
+                    <span className="font-semibold text-slate-800">#{q.trackId}</span>
                     <span className={`px-1.5 py-0.5 rounded border ${qChin.mau}`}>
                       {qChin.ten}
                     </span>

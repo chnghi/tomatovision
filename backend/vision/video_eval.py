@@ -7,6 +7,7 @@ from typing import Any, Callable
 
 import cv2
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from backend.vision.deep_quality import (
     _cat_va_che_nen_crop,
@@ -42,6 +43,18 @@ def tinh_iou(box_a: BBox, box_b: BBox) -> float:
     return float(inter / union) if union > 0 else 0.0
 
 
+def _khoang_cach_tam_chuan_hoa(box_a: BBox, box_b: BBox) -> tuple[float, float]:
+    ax, ay, aw, ah = box_a
+    bx, by, bw, bh = box_b
+    acx, acy = ax + aw * 0.5, ay + ah * 0.5
+    bcx, bcy = bx + bw * 0.5, by + bh * 0.5
+    diag = 0.5 * (float(np.hypot(aw, ah)) + float(np.hypot(bw, bh)))
+    dist_norm = float(np.hypot(acx - bcx, acy - bcy)) / max(diag, 1.0)
+    area_a, area_b = max(1.0, float(aw * ah)), max(1.0, float(bw * bh))
+    scale_ratio = max(area_a, area_b) / min(area_a, area_b)
+    return dist_norm, scale_ratio
+
+
 @dataclass
 class _ActiveTrack:
     track_id: int
@@ -51,17 +64,19 @@ class _ActiveTrack:
 
 
 class IoUTracker:
-    """Greedy IoU + color tracker to avoid merging distinct tomatoes across scene cuts."""
+    """Hungarian tracker combining IoU, normalized centroid distance, and Lab a* color."""
 
     def __init__(
         self,
         iou_threshold: float = 0.25,
         max_missed: int = 3,
         max_lab_a_diff: float = 22.0,
+        max_center_dist: float = 1.15,
     ) -> None:
         self.iou_threshold = iou_threshold
         self.max_missed = max_missed
         self.max_lab_a_diff = max_lab_a_diff
+        self.max_center_dist = max_center_dist
         self._next_id = 1
         self._active: dict[int, _ActiveTrack] = {}
 
@@ -72,33 +87,47 @@ class IoUTracker:
             self._age_unmatched(set())
             return []
 
-        pairs: list[tuple[float, int, int]] = []
-        for det_idx, box in enumerate(bboxes):
-            det_a = lab_as[det_idx] if lab_as is not None and det_idx < len(lab_as) else None
-            for tid, track in self._active.items():
-                score = tinh_iou(box, track.bbox)
-                if score < self.iou_threshold:
-                    continue
-                if (
-                    det_a is not None
-                    and track.lab_a is not None
-                    and abs(det_a - track.lab_a) > self.max_lab_a_diff
-                ):
-                    continue
-                pairs.append((score, det_idx, tid))
-        pairs.sort(key=lambda item: item[0], reverse=True)
-
+        track_ids = list(self._active.keys())
         assigned: dict[int, int] = {}
         used_tracks: set[int] = set()
-        for _score, det_idx, tid in pairs:
-            if det_idx in assigned or tid in used_tracks:
-                continue
-            assigned[det_idx] = tid
-            used_tracks.add(tid)
-            self._active[tid].bbox = bboxes[det_idx]
-            if lab_as is not None and det_idx < len(lab_as):
-                self._active[tid].lab_a = lab_as[det_idx]
-            self._active[tid].missed = 0
+
+        if track_ids:
+            inf_cost = 1e6
+            cost = np.full((len(bboxes), len(track_ids)), inf_cost, dtype=np.float64)
+            for det_idx, box in enumerate(bboxes):
+                det_a = (
+                    lab_as[det_idx]
+                    if lab_as is not None and det_idx < len(lab_as)
+                    else None
+                )
+                for col_idx, tid in enumerate(track_ids):
+                    track = self._active[tid]
+                    if (
+                        det_a is not None
+                        and track.lab_a is not None
+                        and abs(det_a - track.lab_a) > self.max_lab_a_diff
+                    ):
+                        continue
+                    iou = tinh_iou(box, track.bbox)
+                    dist_norm, scale_ratio = _khoang_cach_tam_chuan_hoa(box, track.bbox)
+                    can_match = (iou >= self.iou_threshold) or (
+                        dist_norm <= self.max_center_dist and scale_ratio <= 2.8
+                    )
+                    if not can_match:
+                        continue
+                    cost[det_idx, col_idx] = (1.0 - iou) * 0.65 + min(dist_norm, 2.0) * 0.35
+
+            row_ind, col_ind = linear_sum_assignment(cost)
+            for r_idx, c_idx in zip(row_ind, col_ind):
+                if cost[r_idx, c_idx] >= inf_cost * 0.5:
+                    continue
+                tid = track_ids[c_idx]
+                assigned[int(r_idx)] = tid
+                used_tracks.add(tid)
+                self._active[tid].bbox = bboxes[int(r_idx)]
+                if lab_as is not None and int(r_idx) < len(lab_as):
+                    self._active[tid].lab_a = lab_as[int(r_idx)]
+                self._active[tid].missed = 0
 
         self._age_unmatched(used_tracks)
 
@@ -108,8 +137,14 @@ class IoUTracker:
             if tid is None:
                 tid = self._next_id
                 self._next_id += 1
-                det_a = lab_as[det_idx] if lab_as is not None and det_idx < len(lab_as) else None
-                self._active[tid] = _ActiveTrack(track_id=tid, bbox=box, lab_a=det_a, missed=0)
+                det_a = (
+                    lab_as[det_idx]
+                    if lab_as is not None and det_idx < len(lab_as)
+                    else None
+                )
+                self._active[tid] = _ActiveTrack(
+                    track_id=tid, bbox=box, lab_a=det_a, missed=0
+                )
             result.append(tid)
         return result
 
@@ -154,10 +189,22 @@ def chot_chat_luong(
     khung_hu = [p for p in ds_p_rotten if p >= nguong_nhieu_khung]
     so_khung_hu = len(khung_hu)
     p_max = max(ds_p_rotten)
+    mean_p = sum(ds_p_rotten) / len(ds_p_rotten)
 
-    if so_khung_hu >= so_khung_toi_thieu or p_max >= nguong_mot_khung:
-        conf = sum(khung_hu) / len(khung_hu) if khung_hu else p_max
+    if len(ds_p_rotten) == 1:
+        p0 = ds_p_rotten[0]
+        if p0 >= nguong_nhieu_khung:
+            return "Rotten", round(float(p0), 4), 1
+        if p0 <= (1.0 - nguong_nhieu_khung):
+            return "Fresh", round(float(1.0 - p0), 4), 0
+        return "UNCERTAIN", round(float(max(p0, 1.0 - p0)), 4), 0
+
+    if so_khung_hu >= so_khung_toi_thieu or p_max >= nguong_mot_khung or mean_p >= 0.50:
+        conf = sum(khung_hu) / len(khung_hu) if khung_hu else mean_p
         return "Rotten", round(float(conf), 4), so_khung_hu
+
+    if so_khung_hu >= 1:
+        return "UNCERTAIN", round(float(p_max), 4), so_khung_hu
 
     conf_fresh = sum(1.0 - p for p in ds_p_rotten) / len(ds_p_rotten)
     return "Fresh", round(float(conf_fresh), 4), so_khung_hu
@@ -258,8 +305,8 @@ class _TrackRecord:
 
 def _doc_khung_hinh_video(
     video_path: str | Path,
-    sample_fps: float = 1.5,
-    max_frames: int = 24,
+    sample_fps: float = 2.0,
+    max_frames: int = 60,
 ) -> tuple[list[tuple[int, float, np.ndarray]], float]:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -328,8 +375,8 @@ def _doc_khung_hinh_video(
 def phan_tich_video(
     video_path: str | Path,
     models: dict[str, Any] | None = None,
-    sample_fps: float = 1.5,
-    max_frames: int = 24,
+    sample_fps: float = 2.0,
+    max_frames: int = 60,
     max_size: int = 640,
     detect_fn: Callable[[np.ndarray], list[dict[str, Any]]] | None = None,
     gradcam_fn: Callable[[np.ndarray, np.ndarray, dict[str, Any] | None], np.ndarray] | None = None,

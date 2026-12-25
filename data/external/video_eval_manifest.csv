@@ -1,0 +1,5 @@
+video_id,ten_file,drive_url,nguon,thoi_luong_s,so_qua_thuc_te,nhan_do_chin,nhan_chat_luong,doc_lap_train_val,ghi_chu
+VID_01,YTSave.to_YouTube_Media_3_sd78TAkcY_Trồng-Và-Thu-Hoạch-Cà-Chua-Cho-Sai-Quả-Không-Ngờ_001_480p.mp4,TODO_UPLOAD_DRIVE_LINK,YouTube (nguồn ngoài),48.48,TODO_DEM_TAY,UNRIPE (chủ yếu xanh),Fresh,Co,Video kiểm thử độc lập hoàn toàn với Train/Val
+VID_02,rotten_demo.mp4,KHONG_DUNG_KIEM_DINH_DOC_LAP,Tạo từ ảnh data/raw/tomato_maturity_quality/quality_grading,3.00,1,RIPE,Rotten,Khong,Chỉ dùng minh họa giao diện Grad-CAM; không tính là tập test độc lập
+VID_03,TODO_VIDEO_TU_QUAY_HU.mp4,TODO_UPLOAD_DRIVE_LINK,Tự quay camera điện thoại,TODO,TODO,TODO,Rotten,Co,Cần quay/tải thêm video quả hư xoay nhiều mặt độc lập với Train/Val
+VID_04,TODO_VIDEO_TU_QUAY_TUOI_CHIN.mp4,TODO_UPLOAD_DRIVE_LINK,Tự quay camera điện thoại,TODO,TODO,RIPE / SEMI_RIPE,Fresh,Co,Cần quay/tải thêm video quả chín/đang chín độc lập với Train/Val

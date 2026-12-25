@@ -50,7 +50,7 @@ def test_analyze_video_endpoint(monkeypatch):
         "danh_sach_qua": [],
     }
     monkeypatch.setattr(app_main, "_lay_models", lambda: {"ripeness": {}, "deep_quality": {}})
-    monkeypatch.setattr(app_main, "phan_tich_video", lambda _p, _m: fake_result)
+    monkeypatch.setattr(app_main, "phan_tich_video", lambda _p, _m, **_kw: fake_result)
 
     res = client.post(
         "/api/v1/analyze-video",

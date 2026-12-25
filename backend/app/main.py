@@ -8,7 +8,7 @@ from typing import Any
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -122,7 +122,11 @@ async def phan_tich_khung_api(file: UploadFile = File(...)):
 
 
 @app.post("/api/v1/analyze-video")
-async def phan_tich_video_api(file: UploadFile = File(...)):
+async def phan_tich_video_api(
+    file: UploadFile = File(...),
+    sample_fps: float = Query(2.0, ge=0.25, le=10.0),
+    max_frames: int = Query(60, ge=1, le=120),
+):
     ten_file = file.filename or "upload.webm"
     ext = Path(ten_file).suffix.lower()
     ctype = (file.content_type or "").lower()
@@ -149,7 +153,13 @@ async def phan_tich_video_api(file: UploadFile = File(...)):
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
             tmp.write(du_lieu)
             tmp_path = Path(tmp.name)
-        return await run_in_threadpool(phan_tich_video, tmp_path, cac_mh)
+        return await run_in_threadpool(
+            phan_tich_video,
+            tmp_path,
+            cac_mh,
+            sample_fps=sample_fps,
+            max_frames=max_frames,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     finally:

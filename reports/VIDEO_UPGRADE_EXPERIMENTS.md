@@ -51,7 +51,7 @@ Kết quả trên 8 kịch bản biên & quả xoay 1 mặt (Cũ đúng **4/8**,
 
 ## 6. Đánh giá trên 2 video kiểm thử độc lập (26/12/2026)
 
-Nguồn lưu cục bộ tại `data/external/videos/` và bảng kê tại `data/external/video_eval_manifest.csv` (cả 2 video đều độc lập hoàn toàn với dữ liệu Train/Val trước đó):
+Nguồn lưu cục bộ tại `data/external/videos/`, kho video gốc trên Google Drive tại https://drive.google.com/drive/folders/1ebXAJkIDJRtFYSlpstUywY1ggSeW9UKU?usp=sharing và bảng kê tại `data/external/video_eval_manifest.csv` (cả 2 video đều độc lập hoàn toàn với dữ liệu Train/Val trước đó):
 
 | Video độc lập | Thời lượng / Độ phân giải | SHA-256 (16 ký tự đầu) | Kết quả mặc định (`max_frames=20`) | Độ chín | Chất lượng & Bằng chứng | Tracking (30 khung: Greedy -> Hungarian) |
 |---|---|---|---|---|---|---|

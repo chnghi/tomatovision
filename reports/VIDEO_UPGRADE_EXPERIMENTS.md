@@ -48,3 +48,14 @@ Kết quả trên 8 kịch bản biên & quả xoay 1 mặt (Cũ đúng **4/8**,
 | Rotating: 2/6 frames 70%, 74% rot | `Rotten` | Rotten (0.72) | Rotten (0.72) |
 | All clean Fresh (6 frames) | `Fresh` | Fresh (0.91) | Fresh (0.91) |
 | Moderate rot mean>=0.50 | `Rotten` | Fresh (0.47) | Rotten (0.53) |
+
+## 6. Đánh giá trên 2 video kiểm thử độc lập (26/12/2026)
+
+Nguồn lưu cục bộ tại `data/external/videos/` và bảng kê tại `data/external/video_eval_manifest.csv` (cả 2 video đều độc lập hoàn toàn với dữ liệu Train/Val trước đó):
+
+| Video độc lập | Thời lượng / Độ phân giải | SHA-256 (16 ký tự đầu) | Kết quả mặc định (`max_frames=20`) | Độ chín | Chất lượng & Bằng chứng | Tracking (30 khung: Greedy -> Hungarian) |
+|---|---|---|---|---|---|---|
+| `video_tong_hop.mp4` | 48,48s · `480×854` | `fcfaa32a538d8da9` | 26 quả · **5,99 s** | 25 Chưa chín · 1 Đang chín | 26 Tươi · 0 Hư (0 UNCERTAIN) | 101 -> 35 track; mảnh 1 khung giảm 83% (`36 -> 6`); TB `7,54` khung/track |
+| `Video_ca_chua_hu.mp4` | 14,92s · `768×432` | `0fad1c53f015ae60` | 6 quả · **6,81 s** | 1 Chín · 2 Đang chín · 3 Chưa chín | 4 Tươi · **2 Hư** (**4 ảnh Grad-CAM**) | 9 track; chỉ 1 mảnh 1 khung; TB **`19,11`** khung/track |
+
+Ghi chú: file `rotten_demo.mp4` tạo từ ảnh trong `data/raw/tomato_maturity_quality/` được tách riêng là mẫu minh họa giao diện, không đưa vào kết quả kiểm định độc lập.

@@ -173,8 +173,8 @@ def test_phan_tich_video_nhieu_qua_va_bang_chung(tmp_path: Path, monkeypatch):
 
     assert qua_hu["do_chin"] == "RIPE"
     assert len(qua_hu["bang_chung"]) >= 1
-    assert qua_hu["bang_chung"][0]["anh_khung_hinh"].startswith("data:image/png;base64,")
-    assert qua_hu["bang_chung"][0]["anh_heatmap"].startswith("data:image/png;base64,")
+    assert qua_hu["bang_chung"][0]["anh_khung_hinh"].startswith("data:image/jpeg;base64,")
+    assert qua_hu["bang_chung"][0]["anh_heatmap"].startswith("data:image/jpeg;base64,")
 
     assert qua_tuoi["do_chin"] == "UNRIPE"
     assert qua_tuoi["bang_chung"] == []

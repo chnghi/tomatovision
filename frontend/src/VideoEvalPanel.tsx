@@ -46,7 +46,13 @@ interface QuaRealtimeOverlay {
 
 interface OverlayTrackState {
   nextId: number
-  tracks: { id: number; bbox: [number, number, number, number]; missed: number }[]
+  tracks: {
+    id: number
+    bbox: [number, number, number, number]
+    missed: number
+    rottenHits: number
+    daPhatHienHu: boolean
+  }[]
 }
 
 function tinhIouBox(
@@ -84,15 +90,22 @@ function ganTrackIdOverlay(
   }
   pairs.sort((x, y) => y.score - x.score)
 
-  const detToId = new Map<number, number>()
+  const detToTrack = new Map<number, OverlayTrackState['tracks'][number]>()
   const usedTrk = new Set<number>()
   for (const p of pairs) {
-    if (detToId.has(p.detIdx) || usedTrk.has(p.trkIdx)) continue
+    if (detToTrack.has(p.detIdx) || usedTrk.has(p.trkIdx)) continue
     usedTrk.add(p.trkIdx)
     const trk = state.tracks[p.trkIdx]
-    trk.bbox = raw[p.detIdx].bbox
+    const det = raw[p.detIdx]
+    trk.bbox = det.bbox
     trk.missed = 0
-    detToId.set(p.detIdx, trk.id)
+    if (det.p_rotten >= 0.65) {
+      trk.rottenHits += 1
+    }
+    if (det.p_rotten >= 0.85 || trk.rottenHits >= 2) {
+      trk.daPhatHienHu = true
+    }
+    detToTrack.set(p.detIdx, trk)
   }
 
   state.tracks = state.tracks
@@ -100,12 +113,21 @@ function ganTrackIdOverlay(
     .filter((t) => t.missed <= 3)
 
   return raw.map((item, idx) => {
-    let id = detToId.get(idx)
-    if (id === undefined) {
-      id = state.nextId++
-      state.tracks.push({ id, bbox: item.bbox, missed: 0 })
+    let trk = detToTrack.get(idx)
+    if (!trk) {
+      const isRot = item.p_rotten >= 0.65
+      trk = {
+        id: state.nextId++,
+        bbox: item.bbox,
+        missed: 0,
+        rottenHits: isRot ? 1 : 0,
+        daPhatHienHu: item.p_rotten >= 0.85,
+      }
+      state.tracks.push(trk)
     }
-    return { ...item, trackId: id }
+    // Match backend 0.65/0.85 rule so healthy tomatoes with borderline 0.50-0.64 do not flash red.
+    const chatLuong = trk.daPhatHienHu || item.p_rotten >= 0.65 ? 'Rotten' : 'Fresh'
+    return { ...item, chat_luong: chatLuong, trackId: trk.id }
   })
 }
 
@@ -208,7 +230,7 @@ export function VideoEvalPanel({
         canvasAnRef.current = document.createElement('canvas')
       }
       const canvas = canvasAnRef.current
-      const tyLe = Math.min(1, 640 / video.videoWidth)
+      const tyLe = Math.min(1, 400 / video.videoWidth)
       canvas.width = Math.max(1, Math.round(video.videoWidth * tyLe))
       canvas.height = Math.max(1, Math.round(video.videoHeight * tyLe))
       const ctx = canvas.getContext('2d')
@@ -216,6 +238,7 @@ export function VideoEvalPanel({
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
 
       dangGui = true
+      const sentTime = dangQuay ? null : video.currentTime
       canvas.toBlob(
         async (blob) => {
           if (!blob || biHuy) {
@@ -230,22 +253,27 @@ export function VideoEvalPanel({
               body: fd,
             })
             if (!biHuy && res.ok) {
-              const data = await res.json()
-              const rawList = (data.danh_sach_qua || []) as Omit<QuaRealtimeOverlay, 'trackId'>[]
-              setQuaTrenVideo(ganTrackIdOverlay(rawList, overlayTrackerRef.current))
-              setMsKhung(typeof data.tong_ms === 'number' ? data.tong_ms : null)
+              const curVideo = dangQuay ? liveVideoRef.current : previewVideoRef.current
+              const lechThoiGian =
+                sentTime !== null && curVideo ? Math.abs(curVideo.currentTime - sentTime) : 0
+              if (lechThoiGian <= 0.65) {
+                const data = await res.json()
+                const rawList = (data.danh_sach_qua || []) as Omit<QuaRealtimeOverlay, 'trackId'>[]
+                setQuaTrenVideo(ganTrackIdOverlay(rawList, overlayTrackerRef.current))
+                setMsKhung(typeof data.tong_ms === 'number' ? data.tong_ms : null)
+              }
             }
           } catch {
             // Keep video playback/recording smooth even if one frame fails.
           } finally {
             dangGui = false
             if (!biHuy) {
-              henGio = window.setTimeout(quetMotKhung, 120)
+              henGio = window.setTimeout(quetMotKhung, 50)
             }
           }
         },
         'image/jpeg',
-        0.75
+        0.7
       )
     }
 
@@ -480,6 +508,10 @@ export function VideoEvalPanel({
               setDangPhat(true)
             }}
             onPause={() => setDangPhat(false)}
+            onSeeking={() => {
+              setQuaTrenVideo([])
+              overlayTrackerRef.current = { nextId: 1, tracks: [] }
+            }}
             onEnded={() => {
               setDangPhat(false)
               setQuaTrenVideo([])
@@ -711,7 +743,7 @@ export function VideoEvalPanel({
                                     onClick={() =>
                                       taiAnhBase64(
                                         bc.anh_khung_hinh,
-                                        `qua-${qua.id}-khung-${bc.timestamp_s}s.png`
+                                        `qua-${qua.id}-khung-${bc.timestamp_s}s.jpg`
                                       )
                                     }
                                     className="w-full text-[11px] text-slate-700 hover:bg-slate-100 border border-slate-300 rounded py-1"
@@ -730,7 +762,7 @@ export function VideoEvalPanel({
                                     onClick={() =>
                                       taiAnhBase64(
                                         bc.anh_heatmap,
-                                        `qua-${qua.id}-heatmap-${bc.timestamp_s}s.png`
+                                        `qua-${qua.id}-heatmap-${bc.timestamp_s}s.jpg`
                                       )
                                     }
                                     className="w-full text-[11px] text-rose-700 hover:bg-rose-50 border border-rose-300 rounded py-1"

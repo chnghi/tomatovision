@@ -105,7 +105,7 @@ def phan_doan_nhieu_qua(
         )
         mask_sach = lay_vung_lon_nhat(m_bin)
         dt = int(np.count_nonzero(mask_sach))
-        if dt < dt_min:
+        if dt < dt_min or dt > 0.60 * cao * rong:
             continue
         x, y, bw, bh = cv2.boundingRect(mask_sach)
         if bh <= 0 or bw <= 0:

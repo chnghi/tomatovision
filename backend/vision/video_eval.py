@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import perf_counter
@@ -17,7 +18,6 @@ from backend.vision.deep_quality import (
 from backend.vision.deep_seg import phan_doan_nhieu_qua
 from backend.vision.pipeline import (
     _du_doan_do_chin_nhieu_mask,
-    ma_hoa_png_base64,
     nap_cac_mo_hinh,
 )
 from backend.vision.preprocess import resize_anh
@@ -25,6 +25,14 @@ from backend.vision.preprocess import resize_anh
 BBox = tuple[int, int, int, int]
 
 RIPENESS_KEYS = ("RIPE", "SEMI_RIPE", "UNRIPE", "UNCERTAIN")
+
+
+def _ma_hoa_jpeg_base64(img: np.ndarray, quality: int = 82) -> str:
+    ok, bo_dem = cv2.imencode(".jpg", img, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        raise ValueError("Không thể mã hóa ảnh JPEG")
+    ma = base64.b64encode(bo_dem.tobytes()).decode("ascii")
+    return f"data:image/jpeg;base64,{ma}"
 
 
 def tinh_iou(box_a: BBox, box_b: BBox) -> float:
@@ -306,7 +314,7 @@ class _TrackRecord:
 def _doc_khung_hinh_video(
     video_path: str | Path,
     sample_fps: float = 2.0,
-    max_frames: int = 60,
+    max_frames: int = 20,
 ) -> tuple[list[tuple[int, float, np.ndarray]], float]:
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -376,8 +384,8 @@ def phan_tich_video(
     video_path: str | Path,
     models: dict[str, Any] | None = None,
     sample_fps: float = 2.0,
-    max_frames: int = 60,
-    max_size: int = 640,
+    max_frames: int = 20,
+    max_size: int = 400,
     detect_fn: Callable[[np.ndarray], list[dict[str, Any]]] | None = None,
     gradcam_fn: Callable[[np.ndarray, np.ndarray, dict[str, Any] | None], np.ndarray] | None = None,
 ) -> dict[str, Any]:
@@ -390,7 +398,7 @@ def phan_tich_video(
     ham_seg = (
         detect_fn
         if detect_fn is not None
-        else (lambda img: phan_doan_nhieu_qua(img, conf=0.45, imgsz=640))
+        else (lambda img: phan_doan_nhieu_qua(img, conf=0.35, imgsz=320))
     )
     ham_cam = gradcam_fn if gradcam_fn is not None else tao_gradcam_rotten
 
@@ -459,7 +467,7 @@ def phan_tich_video(
 
         bang_chung: list[dict[str, Any]] = []
         if chat_luong == "Rotten":
-            chosen = chon_khung_bang_chung(rec.rotten_candidates, max_items=3, min_gap_s=0.5)
+            chosen = chon_khung_bang_chung(rec.rotten_candidates, max_items=2, min_gap_s=0.5)
             for item in chosen:
                 anh_khung = ve_anh_bang_chung(
                     item["frame_bgr"],
@@ -477,13 +485,13 @@ def phan_tich_video(
                         "frame_index": item["frame_index"],
                         "timestamp_s": item["timestamp_s"],
                         "p_rotten": item["p_rotten"],
-                        "anh_khung_hinh": ma_hoa_png_base64(anh_khung),
-                        "anh_heatmap": ma_hoa_png_base64(anh_cam),
+                        "anh_khung_hinh": _ma_hoa_jpeg_base64(anh_khung),
+                        "anh_heatmap": _ma_hoa_jpeg_base64(anh_cam),
                     }
                 )
 
         anh_dai_dien = (
-            ma_hoa_png_base64(rec.best_crop)
+            _ma_hoa_jpeg_base64(rec.best_crop)
             if rec.best_crop is not None and rec.best_crop.size > 0
             else None
         )

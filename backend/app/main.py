@@ -70,15 +70,17 @@ def kiem_tra():
 
 def _phan_tich_khung_realtime(anh_goc: np.ndarray, cac_mh: dict[str, Any]) -> dict[str, Any]:
     t0 = perf_counter()
-    anh = resize_anh(anh_goc, max_size=480)
-    ds_phat_hien = phan_doan_nhieu_qua(anh, conf=0.45, imgsz=320)
+    anh = resize_anh(anh_goc, max_size=320)
+    ds_phat_hien = phan_doan_nhieu_qua(anh, conf=0.35, imgsz=320)
     if not ds_phat_hien:
         tong_ms = round((perf_counter() - t0) * 1000.0, 1)
         return {"danh_sach_qua": [], "tong_ms": tong_ms}
 
     cao, rong = anh.shape[:2]
     masks = [det["mask"] for det in ds_phat_hien]
-    ds_chin = _du_doan_do_chin_nhieu_mask(anh, masks, cac_mh["ripeness"])
+    ds_chin = _du_doan_do_chin_nhieu_mask(
+        anh, masks, cac_mh["ripeness"], target_max_size=128
+    )
     ds_cl = du_doan_chat_luong_deep_batch(
         anh, masks, model_bundle=cac_mh.get("deep_quality")
     )
@@ -125,7 +127,7 @@ async def phan_tich_khung_api(file: UploadFile = File(...)):
 async def phan_tich_video_api(
     file: UploadFile = File(...),
     sample_fps: float = Query(2.0, ge=0.25, le=10.0),
-    max_frames: int = Query(60, ge=1, le=120),
+    max_frames: int = Query(20, ge=1, le=120),
 ):
     ten_file = file.filename or "upload.webm"
     ext = Path(ten_file).suffix.lower()

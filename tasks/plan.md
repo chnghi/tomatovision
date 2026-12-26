@@ -1,11 +1,11 @@
 # Kế hoạch triển khai hệ thống TomatoVision
 
-> **Phạm vi:** Tài liệu ghi nhận toàn bộ kế hoạch từ giai đoạn 1 (29/11/2026) tới bản nâng cấp cuối dùng video nhiều quả và xuất bằng chứng quả hư (24/12/2026). Chi tiết vận hành hiện tại xem [README](../README.md).
+> **Phạm vi:** Tài liệu ghi nhận toàn bộ kế hoạch từ giai đoạn 1 (29/11/2026) tới bản hoàn thiện cuối ngày 26/12/2026 (video nhiều quả, Hungarian tracking, khóa luồng Grad-CAM, đối chứng tham số và 2 video kiểm thử độc lập). Chi tiết vận hành hiện tại xem [README](../README.md).
 
 **Đề tài:** Xây dựng hệ thống đánh giá và phân loại chất lượng ngoại quan của trái cà chua  
 **Môn học:** Xử lý ảnh số  
-**Ngày cập nhật:** 24/12/2026  
-**Trạng thái:** Đã hoàn tất triển khai bản nâng cấp Video (nhiều quả trong video, hiển thị realtime ngay trên video, đánh giá 3 mức độ chín + Tươi/Hư và xuất bằng chứng Grad-CAM cho quả hư).
+**Ngày cập nhật:** 26/12/2026  
+**Trạng thái:** Đã hoàn tất toàn bộ triển khai, thực nghiệm đối chứng 5 tham số, kiểm định 2 video độc lập trên Google Drive và đồng bộ báo cáo cuối (< 30 trang).
 
 ## 1. Tổng quan hệ thống
 
@@ -229,14 +229,15 @@ Nghị cung cấp sớm quy ước img/mask, manifest và mẫu mask để Lộc
 
 Chỉ ngày 21/12 được xác định là hạn báo cáo cuối theo thông tin hiện có; các mốc còn lại là kế hoạch nội bộ. Ngày chính thức của lần báo cáo 1 và 2 cần đối chiếu lịch giảng viên; mỗi mốc báo cáo phải có sản phẩm và số liệu thật đã hoàn thành.
 
-### Trạng thái hiện tại (24/12/2026)
+### Trạng thái hiện tại (26/12/2026)
 
 - [x] Khởi tạo repository, chuẩn hóa dữ liệu 3 bộ nguồn (`data/splits/`), kiểm thử tự động và CI.
-- [x] Huấn luyện và chốt 3 checkpoint triển khai chính thức trong `models/`: `yolo11n-seg-tomato.pt`, `ripeness_best_model.joblib`, `quality_deep_best.pt` (đã dọn các checkpoint đối chứng thừa).
-- [x] Nâng cấp sang luồng **Đánh giá Video nhiều quả**: `backend/vision/video_eval.py` (`IoUTracker` chống ghép nhầm khi chuyển cảnh bằng Lab `a*`, suy luận theo batch, lấy mẫu đều `cap.grab`), `tao_gradcam_rotten` xuất bằng chứng vùng hư cho từng quả `Rotten`.
-- [x] API FastAPI hiện hành: `GET /api/v1/health`, `POST /api/v1/analyze-frame` (vẽ kết quả realtime trực tiếp trên video khi quay/phát), `POST /api/v1/analyze-video` (giới hạn 200 MB); đã gỡ tab Quét Realtime WebSocket rời.
-- [x] Giao diện React ([VideoEvalPanel.tsx](../frontend/src/VideoEvalPanel.tsx)): quay camera không giới hạn thời gian, tải video có sẵn, vẽ khung + nhãn ngay trên video, thống kê tổng quan và tải ảnh bằng chứng PNG.
-- [x] Kiểm thử: `pytest backend/tests` pass toàn bộ, `npm run lint` và `npm run build` sạch lỗi.
+- [x] Huấn luyện và chốt đúng 3 checkpoint triển khai chính thức trong `models/`: `yolo11n-seg-tomato.pt`, `ripeness_best_model.joblib`, `quality_deep_best.pt` (đã dọn các checkpoint đối chứng thừa).
+- [x] Hoàn thiện luồng **Đánh giá Video nhiều quả**: `backend/vision/video_eval.py` (`IoUTracker` Hungarian kết hợp IoU + khoảng cách tâm + Lab `a*`, suy luận theo batch, lấy mẫu đều `cap.grab` mặc định `max_frames=20` tùy chỉnh `1–120`, quy tắc chất lượng `Rotten`/`Fresh`/`UNCERTAIN`), `_DEEP_QUALITY_LOCK` & `_YOLO_LOCK` chống xung đột đa luồng Grad-CAM, nén bằng chứng JPEG quality 82 (tối đa 2 mốc/quả hư).
+- [x] API FastAPI hiện hành: `GET /api/v1/health`, `POST /api/v1/analyze-frame` (`max_size=320`, crop `128 px`), `POST /api/v1/analyze-video` (giới hạn 200 MB); đã gỡ `/ws/realtime`.
+- [x] Giao diện React ([VideoEvalPanel.tsx](../frontend/src/VideoEvalPanel.tsx)): quay camera không giới hạn thời gian, tự động phát video tải lên kèm **Track ID xuyên suốt** không phần trăm, tự bỏ khung trễ (`> 0,65s`), khóa trạng thái `Hư hỏng` chống nhấp nháy, thống kê tổng quan và tải ảnh bằng chứng JPG.
+- [x] Thực nghiệm đối chứng 5 tham số (`scripts/ablation_video_upgrade.py` -> `reports/VIDEO_UPGRADE_EXPERIMENTS.md`) và đánh giá 2 video độc lập (`scripts/evaluate_external_videos.py`, bảng kê `data/external/video_eval_manifest.csv` kèm link Google Drive).
+- [x] Kiểm thử: `pytest backend/tests` đạt **109/109 passed**, `npm run lint` và `npm run build` sạch lỗi; báo cáo Word cục bộ đồng bộ 27 trang (`< 30 trang`, không đẩy `.docx` lên GitHub).
 
 Quản lý công việc: `main` là bản ổn định, `develop` là nhánh tích hợp, `feature/tv-XX-*` cho từng task. Tạo Issue theo `todo.md`, review PR vào develop, CI xanh trước merge. Không push dữ liệu gốc. Không đưa MSSV hoặc thông tin cá nhân không cần thiết vào repository public. Tỷ lệ đóng góp và kết quả chỉ công bố theo thực tế.
 

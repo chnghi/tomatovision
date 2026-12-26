@@ -1,9 +1,9 @@
 Danh sách công việc chi tiết: TomatoVision
 
-> **Phạm vi:** Theo dõi tiến độ toàn dự án (phần 1–5 là kế hoạch gốc giai đoạn đầu; mục 7 ghi nhận bản nâng cấp cuối ngày 24/12/2026). Xem hướng dẫn vận hành mới nhất tại [README](../README.md).
-Cập nhật: 24/12/2026
+> **Phạm vi:** Theo dõi tiến độ toàn dự án (phần 1–5 là kế hoạch gốc giai đoạn đầu; mục 7–8 ghi nhận bản nâng cấp cuối và hoàn thiện ngày 24–26/12/2026). Xem hướng dẫn vận hành mới nhất tại [README](../README.md).
+Cập nhật: 26/12/2026
 Kế hoạch liên quan: tasks/plan.md
-Trạng thái: Đã hoàn tất hệ thống đánh giá cà chua nhiều quả từ video, hiển thị kết quả realtime trên video và xuất bằng chứng Grad-CAM cho quả hư; toàn bộ test backend và build frontend đã pass.
+Trạng thái: Đã hoàn tất hệ thống đánh giá cà chua nhiều quả từ video, thực nghiệm đối chứng 5 tham số, kiểm định 2 video độc lập (kèm link Google Drive) và đồng bộ báo cáo cuối (< 30 trang); 109/109 test backend và build frontend đều pass.
 0. Công việc chung và tiến độ hiện tại
 - [x] Khởi tạo GitHub, main/develop, README, .gitignore, .gitattributes.
 - [x] Khởi tạo Python 3.11, FastAPI, React + TypeScript + Vite + Tailwind CSS.
@@ -241,4 +241,13 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Cập nhật giao diện `frontend/src/App.tsx` và `frontend/src/VideoEvalPanel.tsx`: quay camera không giới hạn thời gian, tải video có sẵn, vẽ khung + nhãn trực tiếp trên video (không hiện phần trăm trên overlay), thống kê tổng quan và tải ảnh bằng chứng PNG.
 - [x] Dọn thư mục `models/` giữ đúng 3 checkpoint chính thức; cài đủ PyTorch CUDA + torchvision + ultralytics trong `.venv`.
 - [x] Thêm kiểm thử `backend/tests/test_video_eval.py` và cập nhật `backend/tests/test_api.py`; chạy pass toàn bộ `pytest`, `npm run lint`, `npm run build`.
-- [x] Cập nhật `README.md`, `tasks/plan.md`, `tasks/todo.md` và `TomatoVision_BaoCao.docx` (< 30 trang).
+- [x] Cập nhật `README.md`, `tasks/plan.md`, `tasks/todo.md` và báo cáo Word cục bộ (< 30 trang, không commit `.docx`).
+
+8. Khắc phục phản biện kỹ thuật, tối ưu phản hồi và kiểm định 2 video độc lập (25–26/12/2026)
+- [x] Bổ sung `_DEEP_QUALITY_LOCK` (`deep_quality.py`) và `_YOLO_LOCK` (`deep_seg.py`) chống xung đột đa luồng giữa Grad-CAM và `/api/v1/analyze-frame` + test đa luồng.
+- [x] Nâng cấp `IoUTracker` lên ghép tối ưu **Hungarian** (`scipy.optimize.linear_sum_assignment`: IoU + khoảng cách tâm + Lab `a*`), giảm 83–91% phân mảnh track 1 khung.
+- [x] Sửa `chot_chat_luong` phân tách rõ `Rotten`, `Fresh`, `UNCERTAIN` (loại bỏ ca biên `84% Hư -> 16% Tươi`, đúng 8/8 kịch bản).
+- [x] Gán **Track ID xuyên suốt** trên overlay video, bỏ khung trễ `> 0,65s`, xóa khung khi tua, khóa trạng thái `Hư hỏng` chống nhấp nháy (`VideoEvalPanel.tsx`).
+- [x] Tối ưu tốc độ phản hồi: mặc định `max_frames=20` (tùy chỉnh `1–120`), `conf=0,35` + lọc diện tích `0,5%–60%`, nén bằng chứng JPEG quality 82 (tối đa 2 mốc/quả hư, giảm ~10× payload JSON).
+- [x] Chạy thực nghiệm đối chứng 5 tham số (`scripts/ablation_video_upgrade.py`) và đánh giá 2 video độc lập (`scripts/evaluate_external_videos.py`, `video_tong_hop.mp4` & `Video_ca_chua_hu.mp4`) -> lưu tại `reports/VIDEO_UPGRADE_EXPERIMENTS.md` và `data/external/video_eval_manifest.csv` kèm link Google Drive.
+- [x] Chạy `pytest backend/tests` đạt **109/109 passed**, `npm run lint` & `npm run build` sạch lỗi, thêm `*.docx` vào `.gitignore` và push toàn bộ lên `origin/big-update`.

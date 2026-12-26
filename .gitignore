@@ -79,3 +79,7 @@ reports/quality_grid/
 
 # Training runs (local)
 runs/
+
+# Local Word reports
+*.docx
+~$*.docx

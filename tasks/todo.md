@@ -241,7 +241,7 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Cập nhật giao diện `frontend/src/App.tsx` và `frontend/src/VideoEvalPanel.tsx`: quay camera không giới hạn thời gian, tải video có sẵn, vẽ khung + nhãn trực tiếp trên video (không hiện phần trăm trên overlay), thống kê tổng quan và tải ảnh bằng chứng PNG.
 - [x] Dọn thư mục `models/` giữ đúng 3 checkpoint chính thức; cài đủ PyTorch CUDA + torchvision + ultralytics trong `.venv`.
 - [x] Thêm kiểm thử `backend/tests/test_video_eval.py` và cập nhật `backend/tests/test_api.py`; chạy pass toàn bộ `pytest`, `npm run lint`, `npm run build`.
-- [x] Cập nhật `README.md`, `tasks/plan.md`, `tasks/todo.md` và báo cáo Word cục bộ (< 30 trang, không commit `.docx`).
+- [x] Cập nhật `README.md`, `tasks/plan.md`, `tasks/todo.md` và báo cáo Word cục bộ (không commit `.docx`).
 
 8. Khắc phục phản biện kỹ thuật, tối ưu phản hồi và kiểm định 2 video độc lập (25–26/12/2026)
 - [x] Bổ sung `_DEEP_QUALITY_LOCK` (`deep_quality.py`) và `_YOLO_LOCK` (`deep_seg.py`) chống xung đột đa luồng giữa Grad-CAM và `/api/v1/analyze-frame` + test đa luồng.

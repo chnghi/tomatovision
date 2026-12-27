@@ -21,7 +21,7 @@ Tài liệu này tổng hợp các số liệu chính thức đã đóng băng �
 | **Bản v2 chuẩn hóa (`HistGradientBoosting`, 66 đặc trưng, 2,68 MB, `max_feat_diff=0.0`)** | **`0.9499`** (mask GT chuẩn hóa 320px + khử chói v2) | — | **`0.9130`** (Val F1 `0.9157`) | — | Đối chứng `color_only`: Acc `0.9499`, Val F1 `0.9109` | — | `outputs/phase2_out/classification_metrics_v2.json` |
 | Phase 1 End-to-End (COCO, `conf=0.25`) | `0.6172` | `0.6392` | `0.7322` | `31.96%` | `0.9072` (`1.358/1.996`) | `0.8723` | `outputs/end_to_end_ripeness_test.json` |
 | Phase 2 End-to-End (Fine-tuned, `conf=0.25`) | `0.8206` | `0.7966` | `0.8375` | `11.32%` | `0.9254` (`1.770/1.996`) | `0.8842` | `outputs/end_to_end_ripeness_phase2.json` |
-| **Đóng băng cuối v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `conf=0.35`, `7,83 MB`, 76 đặc trưng)** | **`0.9188`** (`[0.9056, 0.9309]`) | **`0.8950`** | **`0.8880`** (`[0.8691, 0.9051]`) | **`0.95%`** | **`0.9277` (`1.977/1.996`)** | **`0.8914`** | `outputs/final_freeze_evaluation.json` |
+| **Đóng băng cuối v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `conf=0.35`, `8,21 MB`, 76 đặc trưng)** | **`0.9188`** (`[0.9056, 0.9309]`) | **`0.8950`** | **`0.8880`** (`[0.8691, 0.9051]`) | **`0.95%`** | **`0.9277` (`1.977/1.996`)** | **`0.8914`** | `reports/evidence/final_freeze_evaluation.json` |
 
 Chi tiết 3 lớp của phiên bản đóng băng v3 trên toàn bộ `1.996` mẫu Test (`Weighted F1 = 0.9248`, độ trễ `P50 = 69.54 ms`, `P95 = 83.35 ms`):
 - `UNRIPE` (`n=1.316`): Precision `0.9834`, Recall `0.9438`, F1 `0.9632`.
@@ -36,8 +36,8 @@ Chi tiết 3 lớp của phiên bản đóng băng v3 trên toàn bộ `1.996` m
 | Phạm vi đánh giá | Dữ liệu & Số mẫu | Tỷ lệ bị loại | Accuracy | Macro-F1 | ROC-AUC | Nguồn minh chứng |
 |---|---|---:|---:|---:|---:|---|
 | *Bản v1 cũ — Val 2 video (bão hòa)* | *`data/deep_quality_cls/val` (`n=327` crops, 2 video)* | *`0.0%`* | *`0.9969`* | *`0.9969`* | *`1.0000`* | *`reports/charts/quality_deep_metrics.json`* |
-| **Bản v3 (`320×320`, 5 nguồn che nền `YOLO-seg v2`, gồm vết nhỏ 2–3mm) — Val** | `quality_v3_320/val` (`n=1.359`: `996` Fresh, `363` Rotten) | `0.0%` | `0.9669` | `0.9578` | `0.9850` | `outputs/quality_v3_final/quality_v3_metrics.json` |
-| **Bản v3 (`320×320`, 5 nguồn, 0 rò rỉ) — Test độc lập @ `0,6588`** | `quality_v3_320/test` (`n=1.280`: `996` Fresh, `284` Rotten) | **`0.0%`** | **`0.9624`** | **`0.9461`** | **`0.9878`** | `outputs/quality_v3_final/quality_v3_metrics.json` |
+| **Bản v3 (`320×320`, 5 nguồn che nền `YOLO-seg v2`, gồm vết nhỏ 2–3mm) — Val** | `quality_v3_320/val` (`n=1.359`: `996` Fresh, `363` Rotten) | `0.0%` | `0.9669` | `0.9578` | `0.9850` | `reports/evidence/quality_v3_metrics.json` |
+| **Bản v3 (`320×320`, 5 nguồn, 0 rò rỉ) — Test độc lập @ `0,6588` (tối ưu F1 lớp Rotten trên Val)** | `quality_v3_320/test` (`1.277` mẫu hợp lệ từ `1.280` xuất: `993` Fresh, `284` Rotten) | **`0.0%`** | **`0.9624`** | **`0.9461`** | **`0.9878`** | `reports/evidence/quality_v3_metrics.json` |
 
 Chi tiết bản v2 trên `Test độc lập` (`1.134` crops, 8 nhóm bệnh + quả xanh/chín lành, đã lọc mờ/nhỏ `<48px`, khử near-duplicate `dHash Hamming <= 4` và che nền đen YOLO):
 - `Fresh` (`n=936`): Precision `0.9797`, Recall `0.9808`, F1 `0.9802` (`918` đúng, `18` báo nhầm Hư).

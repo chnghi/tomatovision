@@ -1,28 +1,28 @@
-video,fruit_id,cvat_gt_id,best_frame,best_timestamp_s,frames_seen,gt_ripeness,pred_ripeness,ripeness_match,gt_quality,pred_quality,quality_match,proof_sheet,note
-Video_ca_chua_hu.mp4,1,29927005,157,6.28,20,SEMI_RIPE,SEMI_RIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả vàng cam vỏ lành
-Video_ca_chua_hu.mp4,2,29927006,255,10.2,20,RIPE,RIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả đỏ chín vỏ lành
-Video_ca_chua_hu.mp4,3,29927007,196,7.84,20,SEMI_RIPE,SEMI_RIPE,True,Rotten,Rotten,True,reports/charts/contact_Video_ca_chua_hu.png,Quả cam đỏ nứt sâu thối đen
-Video_ca_chua_hu.mp4,4,29927008,0,0.0,20,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh che khuất một phần
-Video_ca_chua_hu.mp4,5,29927009,176,7.04,19,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh nhỏ phía dưới
-Video_ca_chua_hu.mp4,6,29927010,294,11.76,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh rìa khung
-video_tong_hop.mp4,1,29927012,1452,48.45,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,2,29927012,1146,38.24,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,3,29927023,1146,38.24,16,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,4,29927014,306,10.21,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,5,29927014,535,17.85,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,6,29927022,459,15.32,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,7,29927026,1146,38.24,17,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,8,29927021,535,17.85,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,9,29927015,1223,40.81,15,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,10,29927020,611,20.39,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành (pR=0.42)
-video_tong_hop.mp4,11,29927021,535,17.85,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,12,29927018,306,10.21,7,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,13,29927020,382,12.75,4,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,14,29927022,382,12.75,7,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,15,29927027,993,33.13,9,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,16,29927027,535,17.85,2,UNRIPE,SEMI_RIPE,False,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh mờ trong bóng tối ánh nâu -> nhầm SEMI_RIPE
-video_tong_hop.mp4,17,29927014,1146,38.24,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,18,29927023,1452,48.45,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,19,29927021,535,17.85,2,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,20,29927030,1299,43.34,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
-video_tong_hop.mp4,21,29927027,1146,38.24,2,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video,fruit_id,cvat_gt_id,match_type,best_frame,best_timestamp_s,frames_seen,gt_ripeness,pred_ripeness,ripeness_match,gt_quality,pred_quality,quality_match,proof_sheet,note
+Video_ca_chua_hu.mp4,1,29927005,primary_1to1,157,6.28,20,SEMI_RIPE,SEMI_RIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả vàng cam vỏ lành
+Video_ca_chua_hu.mp4,2,29927006,primary_1to1,255,10.2,20,RIPE,RIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả đỏ chín vỏ lành
+Video_ca_chua_hu.mp4,3,29927007,primary_1to1,196,7.84,20,SEMI_RIPE,SEMI_RIPE,True,Rotten,Rotten,True,reports/charts/contact_Video_ca_chua_hu.png,Quả cam đỏ nứt sâu thối đen
+Video_ca_chua_hu.mp4,4,29927008,primary_1to1,0,0.0,20,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh che khuất một phần
+Video_ca_chua_hu.mp4,5,29927009,primary_1to1,176,7.04,19,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh nhỏ phía dưới
+Video_ca_chua_hu.mp4,6,29927010,primary_1to1,294,11.76,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_Video_ca_chua_hu.png,Quả xanh rìa khung
+video_tong_hop.mp4,1,29927012,primary_1to1,1452,48.45,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,2,29927012,duplicate_split,1146,38.24,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,3,29927023,primary_1to1,1146,38.24,16,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,4,29927014,primary_1to1,306,10.21,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,5,29927014,duplicate_split,535,17.85,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,6,29927022,primary_1to1,459,15.32,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,7,29927026,primary_1to1,1146,38.24,17,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,8,29927021,primary_1to1,535,17.85,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,9,29927015,primary_1to1,1223,40.81,15,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,10,29927020,primary_1to1,611,20.39,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành (pR=0.42)
+video_tong_hop.mp4,11,29927021,duplicate_split,535,17.85,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,12,29927018,primary_1to1,306,10.21,7,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,13,29927020,duplicate_split,382,12.75,4,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,14,29927022,duplicate_split,382,12.75,7,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,15,29927027,primary_1to1,993,33.13,9,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,16,29927027,duplicate_split,535,17.85,2,UNRIPE,SEMI_RIPE,False,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh mờ trong bóng tối ánh nâu -> nhầm SEMI_RIPE
+video_tong_hop.mp4,17,29927014,duplicate_split,1146,38.24,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,18,29927023,duplicate_split,1452,48.45,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,19,29927021,duplicate_split,535,17.85,2,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,20,29927030,primary_1to1,1299,43.34,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành
+video_tong_hop.mp4,21,29927027,duplicate_split,1146,38.24,2,UNRIPE,UNRIPE,True,Fresh,Fresh,True,reports/charts/contact_video_tong_hop.png,Quả xanh lành

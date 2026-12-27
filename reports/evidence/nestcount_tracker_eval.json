@@ -10,7 +10,11 @@
       "gt_boxes": 7516,
       "ID_switches": 3271,
       "MOTA": 0.5648,
-      "IDF1": 0.3906
+      "IDF1": 0.3906,
+      "eval_mode": "oracle_gt_boxes_tracker_only",
+      "TP": 7516,
+      "FP": 0,
+      "FN": 0
     },
     "step_5_6fps": {
       "seq": "tomato_01",
@@ -22,7 +26,11 @@
       "gt_boxes": 1526,
       "ID_switches": 1122,
       "MOTA": 0.2647,
-      "IDF1": 0.2647
+      "IDF1": 0.2647,
+      "eval_mode": "oracle_gt_boxes_tracker_only",
+      "TP": 1526,
+      "FP": 0,
+      "FN": 0
     }
   },
   "tomato_02": {
@@ -36,7 +44,11 @@
       "gt_boxes": 8350,
       "ID_switches": 3695,
       "MOTA": 0.5575,
-      "IDF1": 0.3873
+      "IDF1": 0.3873,
+      "eval_mode": "oracle_gt_boxes_tracker_only",
+      "TP": 8350,
+      "FP": 0,
+      "FN": 0
     },
     "step_5_6fps": {
       "seq": "tomato_02",
@@ -48,7 +60,11 @@
       "gt_boxes": 1662,
       "ID_switches": 1231,
       "MOTA": 0.2593,
-      "IDF1": 0.2581
+      "IDF1": 0.2581,
+      "eval_mode": "oracle_gt_boxes_tracker_only",
+      "TP": 1662,
+      "FP": 0,
+      "FN": 0
     }
   }
 }

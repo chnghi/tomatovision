@@ -1,6 +1,6 @@
 # TomatoVision Dataset
 
-> **Phạm vi:** Các dataset ảnh tĩnh và Quality Grading bên dưới là nguồn nghiên cứu lịch sử. Mô hình chất lượng EfficientNet-B0 triển khai dùng dữ liệu crop từ video tự thu thập; 13 video Train (1.281 crops), 2 video Val (327 crops), không có tập Test độc lập. Laboro dùng cho phân đoạn và độ chín. Các dataset và checkpoint không có trong Git.
+> **Phạm vi:** Các bộ dữ liệu ảnh tĩnh bên dưới (`Tomato Fruits`, `Quality Grading`, `Maturity Detection`) là nguồn nghiên cứu nền tảng lịch sử. Ở bản triển khai chính thức **v3**, hệ thống sử dụng **Laboro Tomato** (kết hợp polygon quả bệnh Roboflow) cho phân đoạn `YOLO11n-seg v2` và phân loại độ chín `SoftVote_HGB_SVM` (`76` đặc trưng), đồng thời dùng **4 nguồn ngoại lai che nền đen `YOLO-seg v2` ở độ phân giải `320×320`** cho mô hình chất lượng `EfficientNet-B0 v3` (`Train = 3.110`, `Val = 1.359`, `Test độc lập = 1.280` xuất / `1.277` hợp lệ; bảng kê ứng viên tái lập `evidence/quality_v3_manifest_reconstructed.csv` lưu trên Google Drive). Các dataset gốc và checkpoint không lưu trong Git; xem chi tiết tại [README.md](../README.md) và [reports/FINAL_SCIENTIFIC_VALIDITY.md](../reports/FINAL_SCIENTIFIC_VALIDITY.md).
 
 ## Data Sources
 

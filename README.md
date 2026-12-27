@@ -86,7 +86,7 @@ Mở URL `https://...trycloudflare.com` được cấp. Cần cài `cloudflared`
 | Phạm vi | Kết quả |
 |---|---|
 | Phân đoạn `YOLO11n-seg v2` (`conf=0,35`, toàn bộ Laboro Test `1.996` crops & `200` crop bệnh) | IoU **0.7932** (`CI95 [0.7836, 0.8029]`), Dice **0.8669**, Boundary F1 **0.3971**, mask rỗng **0.75%** (`15/1.996`); bỏ sót quả bệnh **0.50%** |
-| Độ chín end-to-end v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `1.996` crops, `7,83 MB`, 76 đặc trưng) | Accuracy toàn bộ **91.88%** (`+8.91%`), Macro-F1 **0.8880**, `SEMI_RIPE F1` **0.8128** (`Recall 85.84%`), UNCERTAIN **0.95%**, P50 **69.54 ms** |
+| Độ chín end-to-end v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `1.996` crops, `8,21 MB` / `7,83 MiB`, 76 đặc trưng) | Accuracy toàn bộ **91.88%** (`+8.91%` so với Phase 2 `conf=0,20`: `82,97%`), Macro-F1 **0.8880**, `SEMI_RIPE F1` **0.8128** (`Recall 85.84%`), UNCERTAIN **0.95%**, P50 **69.54 ms** |
 | Chất lượng `EfficientNet-B0 v3` (`320×320`, 4 nguồn ngoại lai che nền đen `YOLO-seg v2`, 0 rò rỉ; manifest `evidence/quality_v3_manifest_reconstructed.csv` trên Drive) | Val (`1.359`): Acc **96.69%**, F1 **0.9578**; **Test ảnh độc lập (`1.277` hợp lệ từ `1.280` xuất)** @ `0,6588`: Acc **96.24%**, Macro-F1 **0.9461**, ROC-AUC **0.9878**, `Rotten Recall 92.61%` (chỉ số mức ảnh, không suy trực tiếp cho toàn hệ thống video) |
 | Đối chứng 3 backbone trên Test độc lập 1.134 ảnh (chọn theo Val Macro-F1) | `EfficientNet-B0` (Val F1 **0.9537**, Test Acc 96.74%, 10.96 ms); `ResNet18` (Val F1 0.9486, Test Acc 97.18%, 3.66 ms); `MobileNetV3-Small` (Val F1 0.9422, Test Acc 97.35%, 6.87 ms) |
 | Độ trễ realtime `/api/v1/analyze-frame` (`400 px / 160 px` + `320×320` quality, GTX 1650) | Median **126.65 ms** (`7.90 FPS`), P95 **187.74 ms** |

@@ -1,7 +1,7 @@
 # Thực nghiệm đối chứng tham số cho bản nâng cấp Video (cập nhật 27/12/2026)
 
 ## 1. Ngưỡng tin cậy YOLO (`conf = 0,20` vs `0,35` vs `0,45`, kèm lọc `solidity >= 0,65`)
-Đánh giá trên tập mẫu phân tầng Laboro Test (`N = 300`, 100 mẫu/lớp, seed 42, không áp trần `60%` diện tích trên crop đơn cận cảnh để đối chiếu công bằng với `phan_doan_deep`) và 12 khung hình video vườn thực tế `video_tong_hop.mp4` (`max_area_ratio = 0,60` như pipeline video):
+Đánh giá trên tập mẫu phân tầng Laboro Test (`N = 300`, 100 mẫu/lớp, seed 42, không áp trần `60%` diện tích trên crop đơn cận cảnh để đối chiếu công bằng với `phan_doan_deep`) và 12 khung hình video vườn thực tế `video_tong_hop.mp4` (`max_area_ratio = 0,60` tại thời điểm chạy thí nghiệm ablation cũ; ở bản triển khai v3 chính thức trong `backend/vision/deep_seg.py`, ngưỡng này đã nâng lên `0,90` để hỗ trợ quay cận cảnh):
 
 | Cấu hình | IoU trung bình | Dice trung bình | Tỷ lệ mask rỗng (số mẫu) | Thời gian (ms/crop) | Phát hiện / 12 khung video |
 |---|---:|---:|---:|---:|---:|
@@ -18,7 +18,7 @@
 | `crop_320` | 0.8767 | 0.8756 | 90.24 |
 
 ## 3. Số lượng frame lấy mẫu (`20` vs `24` vs `48` vs `60` khung)
-Đo trên video thực tế `video_tong_hop.mp4` (48,48s, `sample_fps = 2,0`, GTX 1650):
+Đo trên video thực tế `video_tong_hop.mp4` (48,48s, `sample_fps = 2,0`, GTX 1650; thực nghiệm khảo sát trước tối ưu batch v3 — sau khi tối ưu batch v3 ở mục 7, thời gian chạy `max_frames = 20` giảm xuống `3,35 s`):
 
 | Giới hạn `max_frames` | Số khung phân tích | Bước thời gian TB (s) | Số track phát hiện | Thời gian xử lý (ms) |
 |---|---:|---:|---:|---:|

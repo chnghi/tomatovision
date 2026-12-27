@@ -1,0 +1,28 @@
+video,fruit_id,gt_ripeness,pred_ripeness,ripeness_match,gt_quality,pred_quality,quality_match,note
+Video_ca_chua_hu.mp4,1,SEMI_RIPE,SEMI_RIPE,True,Fresh,Fresh,True,Quả vàng cam vỏ lành
+Video_ca_chua_hu.mp4,2,RIPE,RIPE,True,Fresh,Fresh,True,Quả đỏ chín vỏ lành
+Video_ca_chua_hu.mp4,3,SEMI_RIPE,SEMI_RIPE,True,Rotten,Rotten,True,Quả cam đỏ nứt sâu thối đen
+Video_ca_chua_hu.mp4,4,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh che khuất một phần
+Video_ca_chua_hu.mp4,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh nhỏ phía dưới
+Video_ca_chua_hu.mp4,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh rìa khung
+video_tong_hop.mp4,1,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,2,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,3,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,4,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,5,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,6,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,7,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,8,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,9,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,10,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành (pR=0.42)
+video_tong_hop.mp4,11,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,12,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,13,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,14,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,15,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,16,UNRIPE,SEMI_RIPE,False,Fresh,Fresh,True,Quả xanh mờ trong bóng tối ánh nâu -> nhầm SEMI_RIPE
+video_tong_hop.mp4,17,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,18,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,19,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,20,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành
+video_tong_hop.mp4,21,UNRIPE,UNRIPE,True,Fresh,Fresh,True,Quả xanh lành

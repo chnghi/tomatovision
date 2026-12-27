@@ -31,6 +31,7 @@ raw_videos/
 data/external/*
 !data/external/manifest_template.csv
 !data/external/video_eval_manifest.csv
+!data/external/video_per_fruit_gt.csv
 
 # Trained models
 models/*

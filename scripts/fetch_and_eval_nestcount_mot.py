@@ -150,7 +150,7 @@ def main() -> None:
         mp4_path = build_mp4(sdir, OUT_DIR / f"{seq}.mp4", fps=30.0)
         gt_path = MOT_GT_DIR / f"nestcount_{seq}_gt.txt"
         all_results[seq] = {}
-        for mf, sfps in ((20, 2.0), (60, 3.0), (160, 6.0)):
+        for mf, sfps in ((20, 2.0), (60, 3.0), (160, 6.0), (800, 30.0)):
             print(f"Evaluating {seq} (max_frames={mf}, sample_fps={sfps})...")
             res = evaluate_video_with_mot_gt(
                 mp4_path, gt_path, sample_fps=sfps, max_frames=mf, iou_match_thr=0.30

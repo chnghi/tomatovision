@@ -1,0 +1,107 @@
+{
+  "laboro_1996_v3": {
+    "n_total": 1996,
+    "uncertain_pct": 0.75,
+    "accuracy_all": 0.9193,
+    "macro_f1_all": 0.8881,
+    "semi_ripe_f1": 0.8128,
+    "semi_ripe_recall": 0.8584,
+    "semi_ripe_precision": 0.7719,
+    "unripe_f1": 0.9626,
+    "ripe_f1": 0.8889,
+    "p50_ms": 38.15
+  },
+  "external_videos_v3": {
+    "Video_ca_chua_hu.mp4": {
+      "tong_so_qua": 6,
+      "so_qua_tuoi": 5,
+      "so_qua_hu": 1,
+      "so_track_1_khung": 0,
+      "phan_bo_do_chin": {
+        "RIPE": 1,
+        "SEMI_RIPE": 2,
+        "UNRIPE": 3,
+        "UNCERTAIN": 0
+      },
+      "thoi_luong_s": 14.92,
+      "so_khung_phan_tich": 20,
+      "tong_ms": 2507.2
+    },
+    "video_tong_hop.mp4": {
+      "tong_so_qua": 21,
+      "so_qua_tuoi": 21,
+      "so_qua_hu": 0,
+      "so_track_1_khung": 0,
+      "phan_bo_do_chin": {
+        "RIPE": 0,
+        "SEMI_RIPE": 1,
+        "UNRIPE": 20,
+        "UNCERTAIN": 0
+      },
+      "thoi_luong_s": 48.48,
+      "so_khung_phan_tich": 20,
+      "tong_ms": 3352.9
+    }
+  },
+  "realtime_latency_v3": {
+    "p50_ms": 126.65,
+    "p95_ms": 187.74,
+    "approx_fps": 7.9
+  },
+  "small_blemish_9_photos_v3": [
+    {
+      "file": "Reject/reject (485).jpg",
+      "ripeness": "RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Unripe/unripe (632).jpg",
+      "ripeness": "SEMI_RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Reject/reject (742).jpg",
+      "ripeness": "RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.4297
+    },
+    {
+      "file": "Healthy/unripe (221).jpg",
+      "ripeness": "SEMI_RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Unripe/unripe (624).jpg",
+      "ripeness": "SEMI_RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Ripe/healthy (1164).jpg",
+      "ripeness": "RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Reject/reject (380).jpg",
+      "ripeness": "RIPE",
+      "quality": "Rotten",
+      "p_rotten": 0.6828
+    },
+    {
+      "file": "Healthy/healthy (838).jpg",
+      "ripeness": "RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    },
+    {
+      "file": "Reject/reject (452).jpg",
+      "ripeness": "RIPE",
+      "quality": "Fresh",
+      "p_rotten": 0.0
+    }
+  ]
+}

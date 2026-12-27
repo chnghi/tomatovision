@@ -149,9 +149,9 @@ def main() -> None:
     print("Dataset info:", ds_info)
 
     df_lab = pd.read_csv(ROOT / "data/splits/laboro_objects.csv")
-    df_test = df_lab[df_lab["split"] == "test"]
+    df_val = df_lab[df_lab["split"] == "val"]
     df_sample = pd.concat(
-        [g.sample(n=min(100, len(g)), random_state=42) for _, g in df_test.groupby("nhan")],
+        [g.sample(n=min(100, len(g)), random_state=42) for _, g in df_val.groupby("nhan")],
         ignore_index=True,
     )
     df_ext = pd.read_csv(ROOT / "data/splits/external_quality_crops.csv")

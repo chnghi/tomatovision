@@ -1,0 +1,78 @@
+{
+  "Video_ca_chua_hu": {
+    "max_20": {
+      "video": "Video_ca_chua_hu.mp4",
+      "duration_s": 14.92,
+      "sampled_frames": 20,
+      "gt_unique_fruits_full_video": 6,
+      "gt_unique_fruits_in_sampled_frames": 6,
+      "missed_by_sparse_sampling": 0,
+      "pred_unique_tracks": 6,
+      "count_mae_vs_full_video": 0,
+      "TP": 108,
+      "FP_duplicate_or_false": 1,
+      "FN_missed": 1,
+      "ID_switches": 0,
+      "Precision": 0.9908,
+      "Recall": 0.9908,
+      "MOTA": 0.9817,
+      "IDF1": 0.9908
+    },
+    "max_40": {
+      "video": "Video_ca_chua_hu.mp4",
+      "duration_s": 14.92,
+      "sampled_frames": 30,
+      "gt_unique_fruits_full_video": 6,
+      "gt_unique_fruits_in_sampled_frames": 6,
+      "missed_by_sparse_sampling": 0,
+      "pred_unique_tracks": 6,
+      "count_mae_vs_full_video": 0,
+      "TP": 164,
+      "FP_duplicate_or_false": 0,
+      "FN_missed": 0,
+      "ID_switches": 0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "MOTA": 1.0,
+      "IDF1": 1.0
+    }
+  },
+  "video_tong_hop": {
+    "max_20": {
+      "video": "video_tong_hop.mp4",
+      "duration_s": 48.48,
+      "sampled_frames": 20,
+      "gt_unique_fruits_full_video": 21,
+      "gt_unique_fruits_in_sampled_frames": 21,
+      "missed_by_sparse_sampling": 0,
+      "pred_unique_tracks": 22,
+      "count_mae_vs_full_video": 1,
+      "TP": 164,
+      "FP_duplicate_or_false": 9,
+      "FN_missed": 16,
+      "ID_switches": 80,
+      "Precision": 0.948,
+      "Recall": 0.9111,
+      "MOTA": 0.4167,
+      "IDF1": 0.3343
+    },
+    "max_40": {
+      "video": "video_tong_hop.mp4",
+      "duration_s": 48.48,
+      "sampled_frames": 40,
+      "gt_unique_fruits_full_video": 21,
+      "gt_unique_fruits_in_sampled_frames": 21,
+      "missed_by_sparse_sampling": 0,
+      "pred_unique_tracks": 20,
+      "count_mae_vs_full_video": 1,
+      "TP": 310,
+      "FP_duplicate_or_false": 27,
+      "FN_missed": 43,
+      "ID_switches": 103,
+      "Precision": 0.9199,
+      "Recall": 0.8782,
+      "MOTA": 0.5099,
+      "IDF1": 0.3449
+    }
+  }
+}

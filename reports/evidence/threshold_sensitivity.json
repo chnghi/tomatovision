@@ -1,0 +1,198 @@
+{
+  "exp_yolo_conf": {
+    "laboro_test_n": 300,
+    "configs": {
+      "conf_0.20": {
+        "iou_mean": 0.7559,
+        "dice_mean": 0.818,
+        "empty_count": 22,
+        "empty_rate_pct": 7.33,
+        "ms_per_crop": 30.97
+      },
+      "conf_0.35": {
+        "iou_mean": 0.7441,
+        "dice_mean": 0.8036,
+        "empty_count": 29,
+        "empty_rate_pct": 9.67,
+        "ms_per_crop": 21.6
+      },
+      "conf_0.45": {
+        "iou_mean": 0.7351,
+        "dice_mean": 0.7929,
+        "empty_count": 34,
+        "empty_rate_pct": 11.33,
+        "ms_per_crop": 21.17
+      }
+    },
+    "video_12f": {
+      "conf_0.20": {
+        "frames": 12,
+        "total_detections": 124
+      },
+      "conf_0.35": {
+        "frames": 12,
+        "total_detections": 104
+      },
+      "conf_0.45": {
+        "frames": 12,
+        "total_detections": 98
+      }
+    }
+  },
+  "exp_solidity": {
+    "conf": 0.35,
+    "laboro_test_n": 300,
+    "configs": {
+      "solidity_0.00": {
+        "iou_mean": 0.7441,
+        "dice_mean": 0.8036,
+        "empty_count": 29,
+        "empty_rate_pct": 9.67,
+        "video_12f_detections": 104
+      },
+      "solidity_0.55": {
+        "iou_mean": 0.7441,
+        "dice_mean": 0.8036,
+        "empty_count": 29,
+        "empty_rate_pct": 9.67,
+        "video_12f_detections": 104
+      },
+      "solidity_0.65": {
+        "iou_mean": 0.7441,
+        "dice_mean": 0.8036,
+        "empty_count": 29,
+        "empty_rate_pct": 9.67,
+        "video_12f_detections": 104
+      },
+      "solidity_0.75": {
+        "iou_mean": 0.7387,
+        "dice_mean": 0.7977,
+        "empty_count": 31,
+        "empty_rate_pct": 10.33,
+        "video_12f_detections": 104
+      },
+      "solidity_0.85": {
+        "iou_mean": 0.7037,
+        "dice_mean": 0.759,
+        "empty_count": 39,
+        "empty_rate_pct": 13.0,
+        "video_12f_detections": 104
+      }
+    }
+  },
+  "exp_max_frames": {
+    "video": "video_tong_hop.mp4",
+    "configs": {
+      "max_20": {
+        "frames_analyzed": 20,
+        "avg_step_s": 2.42,
+        "tracks_detected": 26,
+        "uncertain_ripeness": 0,
+        "total_ms": 6267.5
+      },
+      "max_24": {
+        "frames_analyzed": 24,
+        "avg_step_s": 2.02,
+        "tracks_detected": 30,
+        "uncertain_ripeness": 0,
+        "total_ms": 7239.4
+      },
+      "max_48": {
+        "frames_analyzed": 48,
+        "avg_step_s": 1.01,
+        "tracks_detected": 32,
+        "uncertain_ripeness": 0,
+        "total_ms": 14740.1
+      },
+      "max_60": {
+        "frames_analyzed": 60,
+        "avg_step_s": 0.81,
+        "tracks_detected": 38,
+        "uncertain_ripeness": 0,
+        "total_ms": 18755.1
+      }
+    }
+  },
+  "exp_tracker_sensitivity": {
+    "video": "video_tong_hop.mp4",
+    "frames": 30,
+    "iou_threshold_sweep": {
+      "0.15": {
+        "total_tracks": 33,
+        "mean_frames_per_track": 8.0,
+        "single_frame_fragments": 5,
+        "cross_color_jumps_gt22": 0
+      },
+      "0.25": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      },
+      "0.35": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      },
+      "0.50": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      }
+    },
+    "max_center_dist_sweep": {
+      "0.50": {
+        "total_tracks": 74,
+        "mean_frames_per_track": 3.57,
+        "single_frame_fragments": 21,
+        "cross_color_jumps_gt22": 0
+      },
+      "0.85": {
+        "total_tracks": 47,
+        "mean_frames_per_track": 5.62,
+        "single_frame_fragments": 12,
+        "cross_color_jumps_gt22": 0
+      },
+      "1.15": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      },
+      "1.50": {
+        "total_tracks": 28,
+        "mean_frames_per_track": 9.43,
+        "single_frame_fragments": 3,
+        "cross_color_jumps_gt22": 0
+      }
+    },
+    "max_lab_a_diff_sweep": {
+      "10.0": {
+        "total_tracks": 37,
+        "mean_frames_per_track": 7.14,
+        "single_frame_fragments": 8,
+        "cross_color_jumps_gt22": 0
+      },
+      "22.0": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      },
+      "35.0": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      },
+      "off": {
+        "total_tracks": 35,
+        "mean_frames_per_track": 7.54,
+        "single_frame_fragments": 6,
+        "cross_color_jumps_gt22": 0
+      }
+    }
+  }
+}

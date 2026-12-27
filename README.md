@@ -32,9 +32,9 @@ flowchart TD
 ## Ba file model cần có trong `models/`
 
 Các file checkpoint không đẩy lên GitHub (loại trừ qua `.gitignore`), tải trực tiếp tại Google Drive (`models/`): https://drive.google.com/drive/folders/16ZXit0nHqIGlbu9c19pEOlmdYSuUcHln (bảng SHA-256 đầy đủ xem [models/README.md](models/README.md)):
-- `models/yolo11n-seg-tomato.pt` (~5,71 MiB, SHA-256: `1e381f157c7664ca...`) — Phân đoạn trái cà chua v2 (`0: tomato`, fine-tune trên `Laboro + Roboflow quả lỗi`)
-- `models/ripeness_best_model.joblib` (~7,83 MiB, SHA-256: `fbe7de13dcd2220e...`) — Phân loại độ chín 3 lớp v3 (`SoftVote_HGB_SVM`, 76 đặc trưng có 10 đặc trưng 4 góc phần tư + hiệu chuẩn `SEMI_RIPE`)
-- `models/quality_deep_best.pt` (~15,59 MiB, SHA-256: `f9220fc230c56fa9...`) — Phân loại chất lượng v3 (`EfficientNet-B0 320×320`, 5 nguồn che nền đen `YOLO-seg v2`), Re-ID embedding `1280-dim` & giải thích mô hình `Multi-Scale Grad-CAM++` (`20×20` + `10×10`)
+- `models/yolo11n-seg-tomato.pt` (`5,99 MB`, SHA-256: `1e381f157c7664ca...`) — Phân đoạn trái cà chua v2 (`0: tomato`, fine-tune trên `Laboro + Roboflow quả lỗi`, 12 epoch, `imgsz=320`)
+- `models/ripeness_best_model.joblib` (`8,21 MB`, SHA-256: `fbe7de13dcd2220e...`) — Phân loại độ chín 3 lớp v3 (`SoftVote_HGB_SVM`, 76 đặc trưng có 10 đặc trưng 4 góc phần tư + hiệu chuẩn `SEMI_RIPE`)
+- `models/quality_deep_best.pt` (`16,34 MB`, SHA-256: `f9220fc230c56fa9...`) — Phân loại chất lượng v3 (`EfficientNet-B0 320×320`, 5 nguồn che nền đen `YOLO-seg v2`), Re-ID embedding `1280-dim` & giải thích mô hình `Multi-Scale Grad-CAM++` (`20×20` + `10×10`)
 
 ## Hướng dẫn cài đặt và chạy
 
@@ -94,8 +94,8 @@ Mở URL `https://...trycloudflare.com` được cấp. Cần cài `cloudflared`
 | Video độc lập `Video_ca_chua_hu.mp4` (`6` quả GT CVAT #2859713, `max_frames=20`) | 6 quả (`5 Tươi · 1 Hư`, **2 ảnh giải thích Grad-CAM++**) trong **2,51 s**; `P=99,08%`, `R=99,08%`, **`MOTA=0,9817`**, **`IDF1=0,9908`**, `MAE=0` |
 | Stress-test góc rộng `NeSTCount` (Zenodo `21636487`, `tomato_01/02`, `800` khung) | `MOTA = 0,5648 / 0,5575`, `IDF1 = 0,3906 / 0,3873` ở 30 FPS (chứng minh giới hạn góc xa `18×20 px`) |
 
-Kho video kiểm thử độc lập (Google Drive): https://drive.google.com/drive/folders/1ebXAJkIDJRtFYSlpstUywY1ggSeW9UKU?usp=sharing  
-Chi tiết thực nghiệm: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [đối chứng tham số & 2 video độc lập](reports/VIDEO_UPGRADE_EXPERIMENTS.md), [bảng kê video kiểm thử](data/external/video_eval_manifest.csv), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md).
+Kho video, checkpoint, nhãn CVAT và manifest CSV (Google Drive): https://drive.google.com/drive/folders/1ebXAJkIDJRtFYSlpstUywY1ggSeW9UKU?usp=sharing  
+Chi tiết thực nghiệm: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [bằng chứng JSON gốc](reports/evidence/), [đối chiếu từng quả](data/external/video_per_fruit_gt.csv), [đối chứng tham số & 2 video độc lập](reports/VIDEO_UPGRADE_EXPERIMENTS.md), [bảng kê video kiểm thử](data/external/video_eval_manifest.csv), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md).
 
 ## Kiểm thử
 

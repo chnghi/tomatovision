@@ -1,0 +1,55 @@
+{
+  "raw_total": 13403,
+  "profnourasemary_loaded": 612,
+  "dropped_unreadable": 0,
+  "dropped_tiny_or_strip": 510,
+  "dropped_blurry": 494,
+  "dropped_exposure": 2,
+  "dropped_near_dup_same_label": 566,
+  "dropped_near_dup_conflict": 296,
+  "dropped_yolo_empty_mask": 1775,
+  "clean_total": 11535,
+  "exported_masked_total": 4872,
+  "exported_by_split": {
+    "train": {
+      "Fresh": 1399,
+      "Rotten": 985
+    },
+    "val": {
+      "Fresh": 996,
+      "Rotten": 283
+    },
+    "test": {
+      "Fresh": 1009,
+      "Rotten": 200
+    }
+  },
+  "exported_train_by_disease_group": {
+    "fresh_unripe": 488,
+    "fresh_ripe": 446,
+    "fresh_healthy": 436,
+    "rotten_defective": 205,
+    "fruit_cracking": 138,
+    "late_blight": 137,
+    "anthracnose": 136,
+    "mold": 116,
+    "blossom_end_rot": 108,
+    "catfaced": 85,
+    "spotted_wilt_virus": 60,
+    "fresh_semi_ripe": 29
+  },
+  "exported_test_by_disease_group": {
+    "fresh_unripe": 769,
+    "fresh_ripe": 131,
+    "fresh_healthy": 101,
+    "rotten_defective": 41,
+    "mold": 39,
+    "fruit_cracking": 31,
+    "late_blight": 25,
+    "blossom_end_rot": 24,
+    "catfaced": 19,
+    "anthracnose": 18,
+    "fresh_semi_ripe": 8,
+    "spotted_wilt_virus": 3
+  }
+}

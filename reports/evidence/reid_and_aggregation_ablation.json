@@ -1,0 +1,84 @@
+{
+  "Video_ca_chua_hu": {
+    "gt_unique_fruits": 6,
+    "total_frame_detections": 109,
+    "frame_level_rotten_at_0.50": 20,
+    "frame_level_rotten_at_0.65": 20,
+    "frame_level_uncertain_0.35_0.65": 0,
+    "no_reid": {
+      "raw_tracks": 6,
+      "filtered_tracks": 6,
+      "mae_raw": 0,
+      "mae_filtered": 0,
+      "TP": 108,
+      "FP": 1,
+      "FN": 1,
+      "ID_switches": 0,
+      "MOTA": 0.9817,
+      "IDF1": 0.9908,
+      "track_quality": {
+        "Fresh": 5,
+        "Rotten": 1,
+        "UNCERTAIN": 0
+      }
+    },
+    "with_reid": {
+      "raw_tracks": 6,
+      "filtered_tracks": 6,
+      "mae_raw": 0,
+      "mae_filtered": 0,
+      "TP": 108,
+      "FP": 1,
+      "FN": 1,
+      "ID_switches": 0,
+      "MOTA": 0.9817,
+      "IDF1": 0.9908,
+      "track_quality": {
+        "Fresh": 5,
+        "Rotten": 1,
+        "UNCERTAIN": 0
+      }
+    }
+  },
+  "video_tong_hop": {
+    "gt_unique_fruits": 21,
+    "total_frame_detections": 173,
+    "frame_level_rotten_at_0.50": 0,
+    "frame_level_rotten_at_0.65": 0,
+    "frame_level_uncertain_0.35_0.65": 1,
+    "no_reid": {
+      "raw_tracks": 32,
+      "filtered_tracks": 29,
+      "mae_raw": 11,
+      "mae_filtered": 8,
+      "TP": 164,
+      "FP": 9,
+      "FN": 16,
+      "ID_switches": 80,
+      "MOTA": 0.4167,
+      "IDF1": 0.3569,
+      "track_quality": {
+        "Fresh": 29,
+        "Rotten": 0,
+        "UNCERTAIN": 0
+      }
+    },
+    "with_reid": {
+      "raw_tracks": 22,
+      "filtered_tracks": 21,
+      "mae_raw": 1,
+      "mae_filtered": 0,
+      "TP": 164,
+      "FP": 9,
+      "FN": 16,
+      "ID_switches": 80,
+      "MOTA": 0.4167,
+      "IDF1": 0.3343,
+      "track_quality": {
+        "Fresh": 21,
+        "Rotten": 0,
+        "UNCERTAIN": 0
+      }
+    }
+  }
+}

@@ -53,6 +53,25 @@ def test_iou_tracker_nhieu_qua():
     f2 = fast_tracker.update([(52, 10, 40, 40)], lab_as=[156.0])
     assert f1 == f2
 
+    # Re-ID lost gallery: tomato leaves frame for > max_missed frames, then returns elsewhere
+    reid_tracker = IoUTracker(iou_threshold=0.25, max_missed=2, reid_cosine_threshold=0.82)
+    emb_a = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    emb_b = np.array([0.0, 1.0, 0.0, 0.0], dtype=np.float32)
+    r1 = reid_tracker.update([(10, 10, 40, 40)], lab_as=[160.0], embeddings=[emb_a])
+    assert r1 == [1]
+    for _ in range(4):  # > max_missed -> moves to lost_gallery
+        reid_tracker.update([])
+    # Returns at a completely different position with same embedding (unnormalized) & color -> recovers ID 1
+    r_back = reid_tracker.update([(180, 120, 40, 40)], lab_as=[158.0], embeddings=[emb_a * 5.0])
+    assert r_back == [1]
+    # Different tomato embedding gets new ID 2
+    r_new = reid_tracker.update(
+        [(180, 120, 40, 40), (10, 10, 40, 40)],
+        lab_as=[158.0, 110.0],
+        embeddings=[emb_a, emb_b],
+    )
+    assert r_new == [1, 2]
+
 
 def test_bo_phieu_do_chin():
     nhan, conf = bo_phieu_do_chin(
@@ -133,8 +152,8 @@ def test_phan_tich_video_nhieu_qua_va_bang_chung(tmp_path: Path, monkeypatch):
             )
         return out
 
-    def fake_quality_batch(_img, masks, model_bundle=None):
-        _ = model_bundle
+    def fake_quality_batch(_img, masks, model_bundle=None, return_embeddings=False):
+        _ = (model_bundle, return_embeddings)
         out = []
         for mask in masks:
             xs = np.where(mask > 0)[1]
@@ -184,6 +203,7 @@ def test_tao_gradcam_rotten_smoke():
     img = np.full((120, 120, 3), 40, dtype=np.uint8)
     mask = np.zeros((120, 120), dtype=np.uint8)
     cv2.circle(img, (60, 60), 30, (25, 35, 190), -1)
+    cv2.circle(img, (60, 60), 6, (0, 0, 0), -1)  # Pure black rot spot inside mask
     cv2.circle(mask, (60, 60), 30, 255, -1)
 
     net = tao_backbone_chat_luong(num_classes=2, pretrained=False).eval()

@@ -259,7 +259,7 @@ def main() -> None:
     ]
     df_sample = pd.concat(parts, ignore_index=True)
 
-    vids = list(Path(r"E:\dowload").glob("YTSave*.mp4"))
+    vids = sorted((ROOT / "data/external/videos").glob("*.mp4"))
     sample_vid = vids[0] if vids else None
 
     print("Running Exp 1: YOLO conf 0.20 vs 0.45...")

@@ -2,9 +2,9 @@ name: TomatoVision CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, big-update]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, big-update]
 
 permissions:
   contents: read

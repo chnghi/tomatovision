@@ -51,6 +51,7 @@ class RipenessPredictor:
         self.model_name: str = goi["model_name"]
         self.feature_columns: list[str] = list(goi["feature_columns"])
         self.classes: list[str] = list(goi["classes"])
+        self.class_scales: dict[str, float] = dict(goi.get("class_scales") or {})
         self.use_grabcut: bool = bool(goi.get("use_grabcut", True))
         self.confidence_threshold = confidence_threshold
 
@@ -119,11 +120,18 @@ class RipenessPredictor:
         )
         mang_xs = self.pipeline.predict_proba(vector_dt)[0]
         ds_lop = list(self.pipeline.classes_)
-        nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
+        scores = np.array(
+            [
+                mang_xs[i] * float(self.class_scales.get(str(ds_lop[i]), 1.0))
+                for i in range(len(ds_lop))
+            ],
+            dtype=np.float64,
+        )
+        nhan_goc = str(ds_lop[int(np.argmax(scores))])
         xac_suat = {
             str(lop): float(mang_xs[ds_lop.index(lop)]) for lop in self.classes
         }
-        do_tin_cay = float(max(xac_suat.values()))
+        do_tin_cay = float(xac_suat.get(nhan_goc, max(xac_suat.values())))
 
         ly_do = self._assess_image_quality(anh, mask, dac_trung)
         if ly_do is None and do_tin_cay < self.confidence_threshold:

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import tempfile
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from time import perf_counter
@@ -24,14 +26,18 @@ from backend.vision.ripeness import DEFAULT_MODEL_PATH
 from backend.vision.video_eval import phan_tich_video
 
 _MODELS: dict[str, Any] = {}
+_MODELS_LOCK = threading.Lock()
 _VIDEO_EXTS = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
+_MAX_FRAME_BYTES = 10 * 1024 * 1024
 _MAX_VIDEO_BYTES = 200 * 1024 * 1024
+_UPLOAD_CHUNK_BYTES = 1024 * 1024
 
 
 def _lay_models() -> dict[str, Any]:
-    if not _MODELS:
-        _MODELS.update(nap_cac_mo_hinh())
-    return _MODELS
+    with _MODELS_LOCK:
+        if not _MODELS:
+            _MODELS.update(nap_cac_mo_hinh())
+        return _MODELS
 
 
 def _du_mo_hinh() -> bool:
@@ -51,9 +57,18 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="TomatoVision API", version="1.0.0", lifespan=lifespan)
 
+_CORS_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "TOMATOVISION_CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000",
+    ).split(",")
+    if o.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "*"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -70,16 +85,17 @@ def kiem_tra():
 
 def _phan_tich_khung_realtime(anh_goc: np.ndarray, cac_mh: dict[str, Any]) -> dict[str, Any]:
     t0 = perf_counter()
-    anh = resize_anh(anh_goc, max_size=320)
+    anh = resize_anh(anh_goc, max_size=400)
     ds_phat_hien = phan_doan_nhieu_qua(anh, conf=0.35, imgsz=320)
     if not ds_phat_hien:
         tong_ms = round((perf_counter() - t0) * 1000.0, 1)
         return {"danh_sach_qua": [], "tong_ms": tong_ms}
 
     cao, rong = anh.shape[:2]
+    lab_a_img = cv2.cvtColor(anh, cv2.COLOR_BGR2LAB)[:, :, 1]
     masks = [det["mask"] for det in ds_phat_hien]
     ds_chin = _du_doan_do_chin_nhieu_mask(
-        anh, masks, cac_mh["ripeness"], target_max_size=128
+        anh, masks, cac_mh["ripeness"], target_max_size=160
     )
     ds_cl = du_doan_chat_luong_deep_batch(
         anh, masks, model_bundle=cac_mh.get("deep_quality")
@@ -88,6 +104,8 @@ def _phan_tich_khung_realtime(anh_goc: np.ndarray, cac_mh: dict[str, Any]) -> di
     danh_sach_qua: list[dict[str, Any]] = []
     for det, kq_chin, kq_cl in zip(ds_phat_hien, ds_chin, ds_cl):
         x, y, bw, bh = det["bbox"]
+        mask = det["mask"]
+        lab_a = float(lab_a_img[mask > 0].mean()) if np.any(mask > 0) else 128.0
         danh_sach_qua.append(
             {
                 "do_chin": kq_chin["nhan"],
@@ -95,6 +113,7 @@ def _phan_tich_khung_realtime(anh_goc: np.ndarray, cac_mh: dict[str, Any]) -> di
                 "chat_luong": kq_cl["nhan"],
                 "do_tin_cay_cl": kq_cl["do_tin_cay"],
                 "p_rotten": kq_cl.get("p_rotten", 0.0),
+                "lab_a": round(lab_a, 2),
                 "bbox": [
                     round(x / rong, 4),
                     round(y / cao, 4),
@@ -110,9 +129,11 @@ def _phan_tich_khung_realtime(anh_goc: np.ndarray, cac_mh: dict[str, Any]) -> di
 
 @app.post("/api/v1/analyze-frame")
 async def phan_tich_khung_api(file: UploadFile = File(...)):
-    du_lieu = await file.read(10 * 1024 * 1024)
+    du_lieu = await file.read(_MAX_FRAME_BYTES + 1)
     if not du_lieu:
         raise HTTPException(status_code=400, detail="Khung hình rỗng.")
+    if len(du_lieu) > _MAX_FRAME_BYTES:
+        raise HTTPException(status_code=413, detail="Khung hình vượt quá giới hạn 10 MB.")
     anh = cv2.imdecode(np.frombuffer(du_lieu, dtype=np.uint8), cv2.IMREAD_COLOR)
     if anh is None:
         raise HTTPException(status_code=400, detail="Không đọc được khung hình.")
@@ -138,23 +159,26 @@ async def phan_tich_video_api(
             detail="Định dạng video không hỗ trợ. Vui lòng dùng .mp4, .webm hoặc .mov.",
         )
 
-    du_lieu = await file.read(_MAX_VIDEO_BYTES + 1)
-    if not du_lieu:
-        raise HTTPException(status_code=400, detail="File video rỗng.")
-    if len(du_lieu) > _MAX_VIDEO_BYTES:
-        raise HTTPException(status_code=413, detail="File video vượt quá giới hạn 200 MB.")
-
-    try:
-        cac_mh = _lay_models()
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-
     suffix = ext if ext in _VIDEO_EXTS else ".webm"
     tmp_path: Path | None = None
     try:
+        total_bytes = 0
         with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            tmp.write(du_lieu)
             tmp_path = Path(tmp.name)
+            while True:
+                chunk = await file.read(_UPLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > _MAX_VIDEO_BYTES:
+                    raise HTTPException(status_code=413, detail="File video vượt quá giới hạn 200 MB.")
+                tmp.write(chunk)
+        if total_bytes == 0:
+            raise HTTPException(status_code=400, detail="File video rỗng.")
+        try:
+            cac_mh = _lay_models()
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
         return await run_in_threadpool(
             phan_tich_video,
             tmp_path,

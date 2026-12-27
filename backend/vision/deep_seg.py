@@ -28,9 +28,11 @@ def _nap_mo_hinh_seg():
     return _MODEL_SEG
 
 
-def phan_doan_deep(img: np.ndarray, conf: float = 0.20) -> np.ndarray:
+def phan_doan_deep(img: np.ndarray, conf: float = 0.35) -> np.ndarray:
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
+    if int(img.min()) == int(img.max()):
+        return np.zeros(img.shape[:2], dtype=np.uint8)
 
     cao, rong = img.shape[:2]
     thiet_bi = 0 if torch.cuda.is_available() else "cpu"
@@ -70,12 +72,15 @@ def phan_doan_deep(img: np.ndarray, conf: float = 0.20) -> np.ndarray:
 
 def phan_doan_nhieu_qua(
     img: np.ndarray,
-    conf: float = 0.20,
+    conf: float = 0.35,
     min_area_ratio: float = 0.005,
+    max_area_ratio: float = 0.90,
     imgsz: int = 320,
 ) -> list[dict[str, Any]]:
     if img is None or img.size == 0:
         raise ValueError("Ảnh đầu vào rỗng")
+    if int(img.min()) == int(img.max()):
+        return []
 
     cao, rong = img.shape[:2]
     thiet_bi = 0 if torch.cuda.is_available() else "cpu"
@@ -105,7 +110,7 @@ def phan_doan_nhieu_qua(
         )
         mask_sach = lay_vung_lon_nhat(m_bin)
         dt = int(np.count_nonzero(mask_sach))
-        if dt < dt_min or dt > 0.60 * cao * rong:
+        if dt < dt_min or dt > max_area_ratio * cao * rong:
             continue
         x, y, bw, bh = cv2.boundingRect(mask_sach)
         if bh <= 0 or bw <= 0:

@@ -9,32 +9,32 @@ flowchart TD
     U["Người dùng (Quay camera / Tải video)"] --> FE["Frontend (React + TypeScript + Vite)"]
     FE -->|POST /api/v1/analyze-frame| RT["Phân tích khung hình trực tiếp trên video"]
     FE -->|POST /api/v1/analyze-video| BE["Backend (FastAPI + Uvicorn)"]
-    BE --> DEC["Tách khung hình đều theo thời gian (cap.grab, tối đa 24 khung)"]
-    DEC --> SEG["Phân đoạn nhiều quả (YOLO11n-seg-tomato, conf=0.35, lọc hình dạng)"]
-    SEG --> TRK["Theo dõi từng quả (Hungarian: IoU + tâm + Lab a*)"]
-    TRK --> RIP["Độ chín theo batch: crop 160px + khử chói + 69 đặc trưng + SoftVotingTop3"]
-    TRK --> QUA["Chất lượng theo batch: crop che nền 224x224 + EfficientNet-B0 (thread-safe)"]
+    BE --> DEC["Tách khung hình đều theo thời gian (cap.grab, tối đa 20 khung)"]
+    DEC --> SEG["Phân đoạn nhiều quả (YOLO11n-seg v2, conf=0.35, diện tích 0.5–90%)"]
+    SEG --> TRK["Theo dõi từng quả (Hungarian: IoU + tâm + Lab a* + Re-ID 1280-dim)"]
+    TRK --> RIP["Độ chín theo batch: crop 160px + khử chói + 76 đặc trưng + SoftVote_HGB_SVM"]
+    TRK --> QUA["Chất lượng theo batch: crop che nền 320x320 + EfficientNet-B0 v3 (thread-safe)"]
     RIP --> AGG["Tổng hợp theo từng quả (độ chín 3 mức, chất lượng Rotten/Fresh/UNCERTAIN)"]
     QUA --> AGG
-    AGG -->|Quả Hư hỏng| CAM["Xuất tối đa 2 bằng chứng JPEG: khung khoanh vùng + Grad-CAM"]
+    AGG -->|Quả Hư hỏng| CAM["Xuất tối đa 2 bằng chứng JPEG: khung khoanh vùng + Grad-CAM++ & viền CIELAB"]
     AGG --> FE
     CAM --> FE
 ```
 
 ## Pipeline xử lý chính thức
 
-1. **Phân đoạn nhiều quả (`backend/vision/deep_seg.py`)**: Dùng `models/yolo11n-seg-tomato.pt` (`phan_doan_nhieu_qua`, lớp `0: tomato`, `imgsz=320`, `conf=0,35`, lọc diện tích `0,5%–60%`, tỷ lệ cạnh `0,4–2,5`, `solidity >= 0,65` và bảo vệ bằng `_YOLO_LOCK`).
-2. **Theo dõi từng quả trong video (`backend/vision/video_eval.py`)**: `IoUTracker` dùng thuật toán ghép tối ưu **Hungarian (`scipy.optimize.linear_sum_assignment`)** kết hợp `IoU >= 0,25`, khoảng cách tâm chuẩn hóa (`<= 1,15` đường chéo bbox cho quả di chuyển nhanh) và độ lệch màu CIELAB kênh `a*` (`<= 22,0`) để giảm 83–91% phân mảnh track 1 khung và không ghép nhầm khi chuyển cảnh.
-3. **Phân loại độ chín theo batch (`backend/vision/ripeness.py`, `features.py`, `pipeline.py`)**: Crop sát từng quả (padding 10%, chuẩn hóa `160 px` cho video / `128 px` cho overlay — đồng thuận 98,33% với `320 px` và nhanh hơn 26%), khử phản quang `INPAINT_TELEA`, rút 69 đặc trưng màu/gradient/hình dạng và dự đoán 3 lớp `UNRIPE`, `SEMI_RIPE`, `RIPE` bằng `SoftVotingTop3` (`models/ripeness_best_model.joblib`).
-4. **Phân loại chất lượng, khóa luồng & bằng chứng Grad-CAM (`backend/vision/deep_quality.py`)**: Dự đoán theo batch `Fresh` / `Rotten` bằng `EfficientNet-B0` (`models/quality_deep_best.pt`) có `_DEEP_QUALITY_LOCK` chống xung đột khi chạy Grad-CAM song song với `/api/v1/analyze-frame`. Quy tắc chốt chất lượng phân tách rõ `Rotten`, `Fresh` và `UNCERTAIN` (tránh ca biên 1 khung 84% bị chốt Fresh 16%). Với mỗi quả hư, xuất tối đa 2 mốc bằng chứng nén JPEG (quality 82, tải `.jpg`) gồm khung khoanh vùng và bản đồ nhiệt Grad-CAM.
-5. **Hiển thị trực tiếp trên video (`frontend/src/VideoEvalPanel.tsx`)**: Khi quay camera (không giới hạn thời gian) hoặc tự động phát video tải lên, trình duyệt gửi khung hình `400 px` về `/api/v1/analyze-frame`, gán **Track ID xuyên suốt** (`#ID · Độ chín · Chất lượng` không phần trăm), tự bỏ khung trễ (`> 0,65s`), xóa khung khi tua và khóa trạng thái `Hư hỏng` chống nhấp nháy.
+1. **Phân đoạn nhiều quả (`backend/vision/deep_seg.py`)**: Dùng `models/yolo11n-seg-tomato.pt` (`phan_doan_nhieu_qua`, lớp `0: tomato`, `imgsz=320`, `conf=0,35`, lọc diện tích `0,5%–90%`, tỷ lệ cạnh `0,4–2,5`, `solidity >= 0,65` và bảo vệ bằng `_YOLO_LOCK`).
+2. **Theo dõi từng quả trong video (`backend/vision/video_eval.py`)**: `IoUTracker` dùng thuật toán ghép tối ưu **Hungarian (`scipy.optimize.linear_sum_assignment`)** kết hợp `IoU >= 0,25`, khoảng cách tâm chuẩn hóa (`<= 1,15` đường chéo bbox cho quả di chuyển nhanh), độ lệch màu CIELAB kênh `a*` (`<= 22,0`) và bộ nhớ **Re-ID lost gallery** (cosine similarity `>= 0,82` trên embedding `1280-dim` chuẩn hóa L2 từ `EfficientNet-B0`, lọc `|Δa*| <= 18,0`) để giảm phân mảnh và phục hồi ID khi quả khuất rồi quay lại.
+3. **Phân loại độ chín theo batch (`backend/vision/ripeness.py`, `features.py`, `pipeline.py`)**: Crop sát từng quả (padding 10%, chuẩn hóa `160 px` cho cả video và overlay), khử phản quang `INPAINT_TELEA` (ngưỡng chói hẹp `S <= 60, V >= 200`), rút **76 đặc trưng** (gồm 10 đặc trưng 4 góc phần tư cho quả chín không đều) và dự đoán 3 lớp `UNRIPE`, `SEMI_RIPE`, `RIPE` bằng `SoftVote_HGB_SVM` v3 (`models/ripeness_best_model.joblib`, hiệu chuẩn `class_scales` cho `SEMI_RIPE`).
+4. **Phân loại chất lượng, khóa luồng & bằng chứng Grad-CAM++ (`backend/vision/deep_quality.py`)**: Dự đoán theo batch `Fresh` / `Rotten` trên đầu vào `320×320` bằng `EfficientNet-B0` v3 (`models/quality_deep_best.pt`, nạp an toàn `weights_only=True`, bảo vệ bằng `_DEEP_QUALITY_LOCK`). Quy tắc chốt chất lượng phân tách rõ `Rotten`, `Fresh` và `UNCERTAIN`. Với mỗi quả hư, xuất tối đa 2 mốc bằng chứng nén JPEG (quality 82, tải `.jpg`) gồm khung khoanh vùng và bản đồ **Multi-Scale Grad-CAM++** (`20×20` + `10×10`) nhân trọng số theo `p_rotten` (`[0,15, 1,0]`) kèm viền vàng bất thường cục bộ `CIELAB ΔE` khi `p_rotten >= 0,50`.
+5. **Hiển thị trực tiếp trên video (`frontend/src/VideoEvalPanel.tsx`)**: Khi quay camera (không giới hạn thời gian) hoặc tự động phát video tải lên, trình duyệt gửi khung hình `400 px` về `/api/v1/analyze-frame`, dùng cùng thuật toán **Hungarian (`IoU >= 0,25`, `dist <= 1,15`, `scale <= 2,8`, `Lab a* <= 22,0`)** với backend để gán **Track ID xuyên suốt** (`#ID · Độ chín · Chất lượng` không phần trăm), tách màu riêng cho `Tươi` / `Hư hỏng` / `Chưa rõ` (`UNCERTAIN`), tự bỏ khung trễ (`> 0,65s`), xóa khung khi tua và khóa trạng thái `Hư hỏng` chống nhấp nháy.
 
 ## Ba file model cần có trong `models/`
 
-Các file checkpoint không đẩy lên GitHub (loại trừ qua `.gitignore`):
-- `models/yolo11n-seg-tomato.pt` (~6,0 MB) — Phân đoạn trái cà chua (`0: tomato`)
-- `models/ripeness_best_model.joblib` (~95,3 MB) — Phân loại độ chín 3 lớp (`SoftVotingTop3`)
-- `models/quality_deep_best.pt` (~16,3 MB) — Phân loại chất lượng (`EfficientNet-B0`) và tạo Grad-CAM
+Các file checkpoint không đẩy lên GitHub (loại trừ qua `.gitignore`), tải trực tiếp tại Google Drive (`models/`): https://drive.google.com/drive/folders/16ZXit0nHqIGlbu9c19pEOlmdYSuUcHln
+- `models/yolo11n-seg-tomato.pt` (~5,7 MB) — Phân đoạn trái cà chua v2 (`0: tomato`, fine-tune trên `Laboro + Roboflow quả lỗi`)
+- `models/ripeness_best_model.joblib` (~7,8 MB) — Phân loại độ chín 3 lớp v3 (`SoftVote_HGB_SVM`, 76 đặc trưng có 10 đặc trưng 4 góc phần tư + hiệu chuẩn `SEMI_RIPE`)
+- `models/quality_deep_best.pt` (~15,6 MB) — Phân loại chất lượng v3 (`EfficientNet-B0 320×320`, 5 nguồn che nền đen `YOLO-seg v2`), Re-ID embedding `1280-dim` & Multi-Scale Grad-CAM++ (`20×20`) + viền `CIELAB ΔE`
 
 ## Hướng dẫn cài đặt và chạy
 
@@ -68,8 +68,8 @@ npm --prefix frontend run build
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | `GET` | `/api/v1/health` | Kiểm tra trạng thái backend và đủ 3 tệp model cần thiết |
-| `POST` | `/api/v1/analyze-frame` | Phân tích nhanh 1 khung hình (JPEG) để vẽ kết quả realtime trên video |
-| `POST` | `/api/v1/analyze-video` | Phân tích toàn bộ video (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, tối đa 200 MB; mặc định `sample_fps=2.0, max_frames=20`, tùy chỉnh `1–120`), trả tổng quan, danh sách từng quả và bằng chứng JPEG Grad-CAM |
+| `POST` | `/api/v1/analyze-frame` | Phân tích nhanh 1 khung hình (JPEG, tối đa 10 MB) để vẽ kết quả realtime trên video |
+| `POST` | `/api/v1/analyze-video` | Phân tích toàn bộ video (`.mp4`, `.webm`, `.mov`, `.avi`, `.mkv`, stream tối đa 200 MB; mặc định `sample_fps=2.0, max_frames=20`, tùy chỉnh `1–120`, lấy mẫu đều kể cả WebM quay từ trình duyệt), trả tổng quan, danh sách từng quả và bằng chứng JPEG Grad-CAM++ |
 
 ## Truy cập qua link web (điện thoại / máy khác)
 
@@ -85,13 +85,14 @@ Mở URL `https://...trycloudflare.com` được cấp. Cần cài `cloudflared`
 
 | Phạm vi | Kết quả |
 |---|---|
-| Phân đoạn fine-tuned trên Laboro Test (1.996 crops) | IoU mean 0.7252; Dice mean 0.7873; mask rỗng 9.97% |
-| Độ chín end-to-end trên Laboro Test (1.996 crops) | Accuracy 82.97% toàn bộ; 92.31% trên 1.794 mẫu được chấp nhận; UNCERTAIN 10.12% |
-| Độ chín trên mask chuẩn bị theo phương pháp cũ | Accuracy 94.74% (không phải accuracy toàn pipeline tự động) |
-| Chất lượng trên Val đã chuẩn bị (327 crops, 2 video) | Accuracy và Macro-F1 99.69% |
-| Chất lượng end-to-end trên 2 video Val (337 frames) | 336/337 đúng, Accuracy 99.70%; chưa có tập Test độc lập |
-| Video độc lập `video_tong_hop.mp4` (48,48s, `max_frames=20`, GTX 1650) | 26 quả (`25 Chưa chín · 1 Đang chín`, `26/26 Tươi`, `0 UNCERTAIN`) trong **5,99 s**; Hungarian giảm 83% mảnh 1 khung (`36 -> 6`) |
-| Video độc lập `Video_ca_chua_hu.mp4` (14,92s, `max_frames=20`, GTX 1650) | 6 quả (`1 Chín · 2 Đang chín · 3 Chưa chín`, `4 Tươi · 2 Hư`, **4 ảnh Grad-CAM**) trong **6,81 s**; độ bền track `19,11` khung/track |
+| Phân đoạn `YOLO11n-seg v2` (`conf=0,35`, toàn bộ Laboro Test `1.996` crops & `200` crop bệnh) | IoU **0.7932** (`CI95 [0.7836, 0.8029]`), Dice **0.8669**, Boundary F1 **0.3971**, mask rỗng **0.75%** (`15/1.996`); bỏ sót quả bệnh **0.50%** |
+| Độ chín end-to-end v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `1.996` crops, `7,83 MB`, 76 đặc trưng) | Accuracy toàn bộ **91.88%** (`+8.91%`), Macro-F1 **0.8880**, `SEMI_RIPE F1` **0.8128** (`Recall 85.84%`), UNCERTAIN **0.95%**, P50 **69.54 ms** |
+| Chất lượng `EfficientNet-B0 v3` (`320×320`, 5 nguồn che nền đen `YOLO-seg v2`, 0 rò rỉ) | Val (`1.359`): Acc **96.69%**, F1 **0.9578**; **Test độc lập (`1.280`)** @ `0,6588`: Acc **96.24%**, Macro-F1 **0.9461**, ROC-AUC **0.9878**, `Rotten Recall 92.61%` |
+| Đối chứng 3 backbone trên Test độc lập 1.134 ảnh (chọn theo Val Macro-F1) | `EfficientNet-B0` (Val F1 **0.9537**, Test Acc 96.74%, 10.96 ms); `ResNet18` (Val F1 0.9486, Test Acc 97.18%, 3.66 ms); `MobileNetV3-Small` (Val F1 0.9422, Test Acc 97.35%, 6.87 ms) |
+| Độ trễ realtime `/api/v1/analyze-frame` (`400 px / 160 px` + `320×320` quality, GTX 1650) | Median **126.65 ms** (`7.90 FPS`), P95 **187.74 ms** |
+| Video độc lập `video_tong_hop.mp4` (`21` quả GT CVAT #2859714, `max_frames=20`) | 21 quả (`20 Chưa chín · 1 Đang chín`, `21/21 Tươi`, `0` mảnh 1 khung) trong **3,35 s**; `P=94,80%`, `R=91,11%`, `MOTA=0,4167`, `MAE=1` |
+| Video độc lập `Video_ca_chua_hu.mp4` (`6` quả GT CVAT #2859713, `max_frames=20`) | 6 quả (`5 Tươi · 1 Hư`, **2 ảnh Grad-CAM++ có viền `CIELAB ΔE`**) trong **2,51 s**; `P=99,08%`, `R=99,08%`, **`MOTA=0,9817`**, **`IDF1=0,9908`**, `MAE=0` |
+| Stress-test góc rộng `NeSTCount` (Zenodo `21636487`, `tomato_01/02`, `800` khung) | `MOTA = 0,5648 / 0,5575`, `IDF1 = 0,3906 / 0,3873` ở 30 FPS (chứng minh giới hạn góc xa `18×20 px`) |
 
 Kho video kiểm thử độc lập (Google Drive): https://drive.google.com/drive/folders/1ebXAJkIDJRtFYSlpstUywY1ggSeW9UKU?usp=sharing  
 Chi tiết thực nghiệm: [kết quả cuối](reports/FINAL_EXPERIMENTAL_RESULTS.md), [đối chứng tham số & 2 video độc lập](reports/VIDEO_UPGRADE_EXPERIMENTS.md), [bảng kê video kiểm thử](data/external/video_eval_manifest.csv), [kiến trúc](reports/FINAL_SYSTEM_ARCHITECTURE.md), [tính hợp lệ khoa học](reports/FINAL_SCIENTIFIC_VALIDITY.md).

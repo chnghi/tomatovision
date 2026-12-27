@@ -68,11 +68,14 @@ class _ActiveTrack:
     track_id: int
     bbox: BBox
     lab_a: float | None = None
+    embedding: np.ndarray | None = None
     missed: int = 0
 
 
 class IoUTracker:
-    """Hungarian tracker combining IoU, normalized centroid distance, and Lab a* color."""
+    """Hungarian tracker combining IoU, normalized centroid distance, Lab a* color,
+    and an appearance Re-ID lost gallery (cosine similarity on EfficientNet embeddings).
+    """
 
     def __init__(
         self,
@@ -80,16 +83,37 @@ class IoUTracker:
         max_missed: int = 3,
         max_lab_a_diff: float = 22.0,
         max_center_dist: float = 1.15,
+        reid_cosine_threshold: float = 0.82,
+        reid_lab_a_diff: float = 18.0,
+        max_lost_gallery: int = 50,
     ) -> None:
         self.iou_threshold = iou_threshold
         self.max_missed = max_missed
         self.max_lab_a_diff = max_lab_a_diff
         self.max_center_dist = max_center_dist
+        self.reid_cosine_threshold = reid_cosine_threshold
+        self.reid_lab_a_diff = reid_lab_a_diff
+        self.max_lost_gallery = max_lost_gallery
         self._next_id = 1
         self._active: dict[int, _ActiveTrack] = {}
+        self._lost_gallery: dict[int, _ActiveTrack] = {}
+
+    @staticmethod
+    def _update_ema_emb(old: np.ndarray | None, new: np.ndarray | None) -> np.ndarray | None:
+        if new is None:
+            return old
+        if old is None:
+            n = float(np.linalg.norm(new))
+            return (new / n) if n > 1e-8 else new
+        merged = 0.7 * old + 0.3 * new
+        n = float(np.linalg.norm(merged))
+        return (merged / n) if n > 1e-8 else merged
 
     def update(
-        self, bboxes: list[BBox], lab_as: list[float] | None = None
+        self,
+        bboxes: list[BBox],
+        lab_as: list[float] | None = None,
+        embeddings: list[np.ndarray | None] | None = None,
     ) -> list[int]:
         if not bboxes:
             self._age_unmatched(set())
@@ -130,11 +154,16 @@ class IoUTracker:
                 if cost[r_idx, c_idx] >= inf_cost * 0.5:
                     continue
                 tid = track_ids[c_idx]
-                assigned[int(r_idx)] = tid
+                det_i = int(r_idx)
+                assigned[det_i] = tid
                 used_tracks.add(tid)
-                self._active[tid].bbox = bboxes[int(r_idx)]
-                if lab_as is not None and int(r_idx) < len(lab_as):
-                    self._active[tid].lab_a = lab_as[int(r_idx)]
+                self._active[tid].bbox = bboxes[det_i]
+                if lab_as is not None and det_i < len(lab_as):
+                    self._active[tid].lab_a = lab_as[det_i]
+                if embeddings is not None and det_i < len(embeddings):
+                    self._active[tid].embedding = self._update_ema_emb(
+                        self._active[tid].embedding, embeddings[det_i]
+                    )
                 self._active[tid].missed = 0
 
         self._age_unmatched(used_tracks)
@@ -142,16 +171,50 @@ class IoUTracker:
         result: list[int] = []
         for det_idx, box in enumerate(bboxes):
             tid = assigned.get(det_idx)
+            det_a = (
+                lab_as[det_idx]
+                if lab_as is not None and det_idx < len(lab_as)
+                else None
+            )
+            det_emb = (
+                embeddings[det_idx]
+                if embeddings is not None and det_idx < len(embeddings)
+                else None
+            )
+            if tid is None and det_emb is not None and self._lost_gallery:
+                det_emb_norm = self._update_ema_emb(None, det_emb)
+                best_tid, best_sim = None, self.reid_cosine_threshold
+                for ltid, ltrk in self._lost_gallery.items():
+                    if ltrk.embedding is None or det_emb_norm is None:
+                        continue
+                    if (
+                        det_a is not None
+                        and ltrk.lab_a is not None
+                        and abs(det_a - ltrk.lab_a) > self.reid_lab_a_diff
+                    ):
+                        continue
+                    sim = float(np.dot(det_emb_norm, ltrk.embedding))
+                    if sim >= best_sim:
+                        best_sim = sim
+                        best_tid = ltid
+                if best_tid is not None:
+                    revived = self._lost_gallery.pop(best_tid)
+                    revived.bbox = box
+                    revived.lab_a = det_a if det_a is not None else revived.lab_a
+                    revived.embedding = self._update_ema_emb(revived.embedding, det_emb)
+                    revived.missed = 0
+                    self._active[best_tid] = revived
+                    tid = best_tid
+
             if tid is None:
                 tid = self._next_id
                 self._next_id += 1
-                det_a = (
-                    lab_as[det_idx]
-                    if lab_as is not None and det_idx < len(lab_as)
-                    else None
-                )
                 self._active[tid] = _ActiveTrack(
-                    track_id=tid, bbox=box, lab_a=det_a, missed=0
+                    track_id=tid,
+                    bbox=box,
+                    lab_a=det_a,
+                    embedding=self._update_ema_emb(None, det_emb),
+                    missed=0,
                 )
             result.append(tid)
         return result
@@ -164,7 +227,12 @@ class IoUTracker:
                 if track.missed > self.max_missed:
                     expired.append(tid)
         for tid in expired:
-            del self._active[tid]
+            trk = self._active.pop(tid)
+            if trk.embedding is not None:
+                self._lost_gallery[tid] = trk
+                if len(self._lost_gallery) > self.max_lost_gallery:
+                    oldest = next(iter(self._lost_gallery))
+                    del self._lost_gallery[oldest]
 
 
 def bo_phieu_do_chin(quan_sat: list[tuple[str, float]]) -> tuple[str, float]:
@@ -350,12 +418,14 @@ def _doc_khung_hinh_video(
             return khung_hinh, round(float(dur_est), 2)
 
         # Fallback for streams/webm without CAP_PROP_FRAME_COUNT metadata.
+        # Read through the full stream while bounding RAM, then uniformly pick max_frames.
         min_step_s = 1.0 / max(sample_fps, 0.25)
         last_t = -min_step_s
         last_ts_seen = 0.0
         frame_idx = 0
+        max_buffer = max(max_frames * 4, max_frames + 4)
 
-        while len(khung_hinh) < max_frames:
+        while True:
             ok, frame = cap.read()
             if not ok or frame is None:
                 break
@@ -369,10 +439,20 @@ def _doc_khung_hinh_video(
             if ts - last_t >= min_step_s or not khung_hinh:
                 khung_hinh.append((frame_idx, ts, frame))
                 last_t = ts
+                if len(khung_hinh) > max_buffer:
+                    khung_hinh = khung_hinh[::2]
+                    min_step_s *= 2.0
             frame_idx += 1
 
         if frame_idx == 0:
             raise ValueError("Video không có khung hình hợp lệ")
+
+        if len(khung_hinh) > max_frames:
+            pick = [
+                int(round(i))
+                for i in np.linspace(0, len(khung_hinh) - 1, num=max_frames)
+            ]
+            khung_hinh = [khung_hinh[i] for i in sorted(set(pick))]
 
         thoi_luong_s = max(last_ts_seen, frame_idx / fps)
         return khung_hinh, round(float(thoi_luong_s), 2)
@@ -417,11 +497,14 @@ def phan_tich_video(
             float(lab_a_img[d["mask"] > 0].mean()) if np.any(d["mask"] > 0) else 128.0
             for d in detections
         ]
-        track_ids = tracker.update([d["bbox"] for d in detections], lab_as=lab_as)
         masks = [d["mask"] for d in detections]
         ds_chin = _du_doan_do_chin_nhieu_mask(anh, masks, cac_mh["ripeness"])
         ds_cl = du_doan_chat_luong_deep_batch(
-            anh, masks, model_bundle=cac_mh.get("deep_quality")
+            anh, masks, model_bundle=cac_mh.get("deep_quality"), return_embeddings=True
+        )
+        embeddings = [q.get("embedding") for q in ds_cl]
+        track_ids = tracker.update(
+            [d["bbox"] for d in detections], lab_as=lab_as, embeddings=embeddings
         )
 
         for det, tid, kq_chin, kq_cl in zip(detections, track_ids, ds_chin, ds_cl):
@@ -514,11 +597,13 @@ def phan_tich_video(
     danh_sach_qua.sort(key=lambda q: (0 if q["chat_luong"] == "Rotten" else 1, q["id"]))
     tong_ms = round((perf_counter() - t0) * 1000.0, 1)
 
+    so_track_1_khung = sum(1 for r in all_records if len(r.p_rotten_obs) == 1)
     return {
         "tong_quan": {
             "tong_so_qua": len(danh_sach_qua),
             "so_qua_tuoi": so_qua_tuoi,
             "so_qua_hu": so_qua_hu,
+            "so_track_1_khung": so_track_1_khung,
             "phan_bo_do_chin": phan_bo_do_chin,
             "thoi_luong_s": thoi_luong_s,
             "so_khung_phan_tich": len(khung_hinh),

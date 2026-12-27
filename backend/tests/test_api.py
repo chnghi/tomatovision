@@ -72,6 +72,14 @@ def test_analyze_frame_endpoint(monkeypatch):
     )
     assert res_empty.status_code == 400
 
+    monkeypatch.setattr(app_main, "_MAX_FRAME_BYTES", 64)
+    res_big = client.post(
+        "/api/v1/analyze-frame",
+        files={"file": ("big.jpg", b"x" * 65, "image/jpeg")},
+    )
+    assert res_big.status_code == 413
+    monkeypatch.undo()
+
     img = np.full((120, 120, 3), 30, dtype=np.uint8)
     ok, buf = cv2.imencode(".jpg", img)
     assert ok

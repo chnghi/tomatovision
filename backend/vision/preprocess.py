@@ -28,7 +28,7 @@ def tich_chap(img, kernel):
     a, b = kh // 2, kw // 2
     kernel =  np.flip(kernel)
 
-    pad = np.pad(img, ((a, a), (b, b)), mode="constant")
+    pad = np.pad(img, ((a, a), (b, b)), mode="edge")
     out = np.zeros((h, w), dtype=np.float32)
     for x in range(h):
         for y in range(w):
@@ -56,6 +56,8 @@ def loc_gauss(img, n=3, sigma=1):
     kernel = kernel_gauss(n, sigma)
     return tich_chap(img, kernel)
 def loc_trung_vi(img, n=3):
+    if img is None or img.ndim != 2:
+        raise ValueError("Ảnh đầu vào phải là ảnh xám 2D")
     if n < 1 or n % 2 == 0:
         raise ValueError("Kích thước cửa sổ không hợp lệ")
 

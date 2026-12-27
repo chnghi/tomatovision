@@ -228,6 +228,8 @@ def _eval_quality_end_to_end_val_videos(cac_mh: dict) -> dict:
         }
 
     acc_accepted = float(accuracy_score(y_true, y_pred)) if y_true else 0.0
+    if not y_true:
+        return {"skipped": "Legacy 2-video Val files not present locally", "n_frames": 0}
     f1_accepted = float(f1_score(y_true, y_pred, labels=["Fresh", "Rotten"], average="macro", zero_division=0))
     acc_all = sum(v["correct_on_accepted"] for v in per_vid.values()) / max(1, total_frames)
 

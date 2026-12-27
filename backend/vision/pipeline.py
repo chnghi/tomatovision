@@ -17,7 +17,7 @@ from backend.vision.deep_quality import (
 from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH, phan_doan_deep
 from backend.vision.defects import khu_choi_inpaint
 from backend.vision.features import extract_features_from_image_and_mask
-from backend.vision.geometry import phan_tich_hinh_hoc
+from backend.vision.geometry import phan_tich_hinh_hoc, uoc_luong_mm_per_px_aruco
 from backend.vision.preprocess import doc_anh, resize_anh
 from backend.vision.ripeness import (
     DEFAULT_MODEL_PATH,
@@ -111,14 +111,26 @@ def _du_doan_do_chin_tu_mask(
 
     # Crop tightly around the tomato and normalize to 320px to match training distribution.
     crop, crop_mask, crop_sach = _cat_crop_va_mask(anh, mask, anh_sach=anh_sach)
+    if not np.any(crop_mask):
+        return {
+            "nhan": "UNCERTAIN",
+            "nhan_goc": "UNCERTAIN",
+            "do_tin_cay": 0.0,
+            "is_uncertain": True,
+            "ly_do": "Không phát hiện được vùng trái cà chua",
+            "xac_suat": {str(c): 0.0 for c in lop_mh},
+            "dac_trung": {},
+        }
     anh_inp = crop_sach if crop_sach is not None else khu_choi_inpaint(crop, crop_mask)
     dt = extract_features_from_image_and_mask(anh_inp, crop_mask)
     vec = np.array([[dt[c] for c in cot_dt]], dtype=np.float64)
     mang_xs = mo_hinh.predict_proba(vec)[0]
     ds_lop = list(mo_hinh.classes_)
-    nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
+    scales: dict[str, float] = goi_chin.get("class_scales") or {}
+    scores = np.array([mang_xs[i] * float(scales.get(str(ds_lop[i]), 1.0)) for i in range(len(ds_lop))], dtype=np.float64)
+    nhan_goc = str(ds_lop[int(np.argmax(scores))])
     xac_suat = {str(c): float(mang_xs[ds_lop.index(c)]) for c in lop_mh}
-    do_tin_cay = float(max(xac_suat.values()))
+    do_tin_cay = float(xac_suat.get(nhan_goc, max(xac_suat.values())))
 
     ly_do = RipenessPredictor._assess_image_quality(crop, crop_mask, dt)
     if ly_do is None and do_tin_cay < nguong_tin_cay:
@@ -150,34 +162,48 @@ def _du_doan_do_chin_nhieu_mask(
     lop_mh: list[str] = list(goi_chin["classes"])
     ds_lop = list(mo_hinh.classes_)
 
+    ket_qua: list[dict[str, Any] | None] = [None] * len(masks)
+    valid_indices: list[int] = []
     crops_info: list[tuple[np.ndarray, np.ndarray, dict[str, float]]] = []
     vectors: list[list[float]] = []
 
-    for mask in masks:
+    for i, mask in enumerate(masks):
         crop, crop_mask, _ = _cat_crop_va_mask(
             anh, mask, pad_ratio=0.10, target_max_size=target_max_size
         )
+        if not np.any(crop_mask):
+            ket_qua[i] = {
+                "nhan": "UNCERTAIN",
+                "nhan_goc": "UNCERTAIN",
+                "do_tin_cay": 0.0,
+                "is_uncertain": True,
+                "ly_do": "Không phát hiện được vùng trái cà chua",
+                "xac_suat": {str(c): 0.0 for c in lop_mh},
+            }
+            continue
         anh_inp = khu_choi_inpaint(crop, crop_mask)
         dt = extract_features_from_image_and_mask(anh_inp, crop_mask)
         # Scale area_px back to 320px reference if resized smaller for speed.
         if target_max_size < 320 and "area_px" in dt:
             dt["area_px"] = dt["area_px"] * ((320.0 / float(target_max_size)) ** 2)
+        valid_indices.append(i)
         crops_info.append((crop, crop_mask, dt))
         vectors.append([dt[c] for c in cot_dt])
 
-    mang_xs_all = mo_hinh.predict_proba(np.asarray(vectors, dtype=np.float64))
-    ket_qua: list[dict[str, Any]] = []
-    for (crop, crop_mask, dt), mang_xs in zip(crops_info, mang_xs_all):
-        nhan_goc = str(ds_lop[int(np.argmax(mang_xs))])
-        xac_suat = {str(c): float(mang_xs[ds_lop.index(c)]) for c in lop_mh}
-        do_tin_cay = float(max(xac_suat.values()))
+    if vectors:
+        mang_xs_all = mo_hinh.predict_proba(np.asarray(vectors, dtype=np.float64))
+        scales: dict[str, float] = goi_chin.get("class_scales") or {}
+        mult = np.array([float(scales.get(str(c), 1.0)) for c in ds_lop], dtype=np.float64)
+        for idx_orig, (crop, crop_mask, dt), mang_xs in zip(valid_indices, crops_info, mang_xs_all):
+            nhan_goc = str(ds_lop[int(np.argmax(mang_xs * mult))])
+            xac_suat = {str(c): float(mang_xs[ds_lop.index(c)]) for c in lop_mh}
+            do_tin_cay = float(xac_suat.get(nhan_goc, max(xac_suat.values())))
 
-        ly_do = RipenessPredictor._assess_image_quality(crop, crop_mask, dt)
-        if ly_do is None and do_tin_cay < nguong_tin_cay:
-            ly_do = f"Độ tin cậy thấp ({do_tin_cay:.2f} < {nguong_tin_cay:.2f})"
+            ly_do = RipenessPredictor._assess_image_quality(crop, crop_mask, dt)
+            if ly_do is None and do_tin_cay < nguong_tin_cay:
+                ly_do = f"Độ tin cậy thấp ({do_tin_cay:.2f} < {nguong_tin_cay:.2f})"
 
-        ket_qua.append(
-            {
+            ket_qua[idx_orig] = {
                 "nhan": "UNCERTAIN" if ly_do else nhan_goc,
                 "nhan_goc": nhan_goc,
                 "do_tin_cay": round(do_tin_cay, 4),
@@ -185,8 +211,7 @@ def _du_doan_do_chin_nhieu_mask(
                 "ly_do": ly_do,
                 "xac_suat": {k: round(v, 4) for k, v in xac_suat.items()},
             }
-        )
-    return ket_qua
+    return [item for item in ket_qua if item is not None]
 
 
 def phan_tich_toan_dien(
@@ -203,6 +228,7 @@ def phan_tich_toan_dien(
     cac_mh = models if models is not None else nap_cac_mo_hinh()
 
     anh = resize_anh(img, max_size=max_size)
+    mm_per_px = uoc_luong_mm_per_px_aruco(anh)
 
     t0 = perf_counter()
     mask = phan_doan_deep(anh)
@@ -247,7 +273,7 @@ def phan_tich_toan_dien(
     tg_chin = (perf_counter() - t1) * 1000.0
 
     t2 = perf_counter()
-    kq_hinh = phan_tich_hinh_hoc(mask)
+    kq_hinh = phan_tich_hinh_hoc(mask, mm_per_px=mm_per_px)
     tg_hinh = (perf_counter() - t2) * 1000.0
 
     t3 = perf_counter()

@@ -41,6 +41,7 @@ interface QuaRealtimeOverlay {
   chat_luong: string
   do_tin_cay_cl: number
   p_rotten: number
+  lab_a?: number
   bbox: [number, number, number, number]
 }
 
@@ -49,11 +50,19 @@ interface OverlayTrackState {
   tracks: {
     id: number
     bbox: [number, number, number, number]
+    lab_a: number | null
     missed: number
     rottenHits: number
     daPhatHienHu: boolean
   }[]
 }
+
+const TRACK_IOU_THRESHOLD = 0.25
+const TRACK_MAX_CENTER_DIST = 1.15
+const TRACK_MAX_SCALE_RATIO = 2.8
+const TRACK_MAX_LAB_A_DIFF = 22.0
+const TRACK_MAX_MISSED = 3
+const TRACK_INF_COST = 1e6
 
 function tinhIouBox(
   a: [number, number, number, number],
@@ -69,48 +78,135 @@ function tinhIouBox(
   return union > 0 ? inter / union : 0
 }
 
+// Minimum-cost linear sum assignment (Hungarian / Jonker-Volgenant style) matching scipy.optimize.linear_sum_assignment.
+function hungarianAssign(cost: number[][]): [number, number][] {
+  const nRows = cost.length
+  const nCols = nRows > 0 ? cost[0].length : 0
+  if (nRows === 0 || nCols === 0) return []
+
+  const transposed = nRows > nCols
+  const rows = transposed ? nCols : nRows
+  const cols = transposed ? nRows : nCols
+  const matrix: number[][] = Array.from({ length: rows + 1 }, (_, i) =>
+    Array.from({ length: cols + 1 }, (_, j) => {
+      if (i === 0 || j === 0) return 0
+      return transposed ? cost[j - 1][i - 1] : cost[i - 1][j - 1]
+    })
+  )
+
+  const u = new Array<number>(rows + 1).fill(0)
+  const v = new Array<number>(cols + 1).fill(0)
+  const p = new Array<number>(cols + 1).fill(0)
+  const way = new Array<number>(cols + 1).fill(0)
+
+  for (let i = 1; i <= rows; i++) {
+    p[0] = i
+    let j0 = 0
+    const minv = new Array<number>(cols + 1).fill(Infinity)
+    const used = new Array<boolean>(cols + 1).fill(false)
+    do {
+      used[j0] = true
+      const i0 = p[j0]
+      let delta = Infinity
+      let j1 = 0
+      for (let j = 1; j <= cols; j++) {
+        if (!used[j]) {
+          const cur = matrix[i0][j] - u[i0] - v[j]
+          if (cur < minv[j]) {
+            minv[j] = cur
+            way[j] = j0
+          }
+          if (minv[j] < delta) {
+            delta = minv[j]
+            j1 = j
+          }
+        }
+      }
+      for (let j = 0; j <= cols; j++) {
+        if (used[j]) {
+          u[p[j]] += delta
+          v[j] -= delta
+        } else {
+          minv[j] -= delta
+        }
+      }
+      j0 = j1
+    } while (p[j0] !== 0)
+
+    do {
+      const j1 = way[j0]
+      p[j0] = p[j1]
+      j0 = j1
+    } while (j0 !== 0)
+  }
+
+  const pairs: [number, number][] = []
+  for (let j = 1; j <= cols; j++) {
+    if (p[j] > 0) {
+      pairs.push(transposed ? [j - 1, p[j] - 1] : [p[j] - 1, j - 1])
+    }
+  }
+  return pairs
+}
+
 function ganTrackIdOverlay(
   raw: Omit<QuaRealtimeOverlay, 'trackId'>[],
   state: OverlayTrackState
 ): QuaRealtimeOverlay[] {
-  const pairs: { score: number; detIdx: number; trkIdx: number }[] = []
-  for (let i = 0; i < raw.length; i++) {
-    const a = raw[i].bbox
-    const acx = a[0] + a[2] * 0.5
-    const acy = a[1] + a[3] * 0.5
-    for (let j = 0; j < state.tracks.length; j++) {
-      const b = state.tracks[j].bbox
-      const iou = tinhIouBox(a, b)
-      const diag = 0.5 * (Math.hypot(a[2], a[3]) + Math.hypot(b[2], b[3]))
-      const dist = Math.hypot(acx - (b[0] + b[2] * 0.5), acy - (b[1] + b[3] * 0.5)) / Math.max(diag, 1e-4)
-      if (iou >= 0.2 || dist <= 0.9) {
-        pairs.push({ score: iou * 0.7 + Math.max(0, 1 - dist) * 0.3, detIdx: i, trkIdx: j })
-      }
-    }
-  }
-  pairs.sort((x, y) => y.score - x.score)
-
   const detToTrack = new Map<number, OverlayTrackState['tracks'][number]>()
   const usedTrk = new Set<number>()
-  for (const p of pairs) {
-    if (detToTrack.has(p.detIdx) || usedTrk.has(p.trkIdx)) continue
-    usedTrk.add(p.trkIdx)
-    const trk = state.tracks[p.trkIdx]
-    const det = raw[p.detIdx]
-    trk.bbox = det.bbox
-    trk.missed = 0
-    if (det.p_rotten >= 0.65) {
-      trk.rottenHits += 1
+
+  if (raw.length > 0 && state.tracks.length > 0) {
+    const cost: number[][] = Array.from({ length: raw.length }, () =>
+      new Array<number>(state.tracks.length).fill(TRACK_INF_COST)
+    )
+    for (let i = 0; i < raw.length; i++) {
+      const a = raw[i].bbox
+      const detA = typeof raw[i].lab_a === 'number' ? raw[i].lab_a! : null
+      const acx = a[0] + a[2] * 0.5
+      const acy = a[1] + a[3] * 0.5
+      const areaA = Math.max(1e-6, a[2] * a[3])
+      for (let j = 0; j < state.tracks.length; j++) {
+        const trk = state.tracks[j]
+        if (detA !== null && trk.lab_a !== null && Math.abs(detA - trk.lab_a) > TRACK_MAX_LAB_A_DIFF) {
+          continue
+        }
+        const b = trk.bbox
+        const iou = tinhIouBox(a, b)
+        const diag = 0.5 * (Math.hypot(a[2], a[3]) + Math.hypot(b[2], b[3]))
+        const distNorm = Math.hypot(acx - (b[0] + b[2] * 0.5), acy - (b[1] + b[3] * 0.5)) / Math.max(diag, 1e-4)
+        const areaB = Math.max(1e-6, b[2] * b[3])
+        const scaleRatio = Math.max(areaA, areaB) / Math.min(areaA, areaB)
+        const canMatch =
+          iou >= TRACK_IOU_THRESHOLD || (distNorm <= TRACK_MAX_CENTER_DIST && scaleRatio <= TRACK_MAX_SCALE_RATIO)
+        if (!canMatch) continue
+        cost[i][j] = (1.0 - iou) * 0.65 + Math.min(distNorm, 2.0) * 0.35
+      }
     }
-    if (det.p_rotten >= 0.85 || trk.rottenHits >= 2) {
-      trk.daPhatHienHu = true
+
+    for (const [detIdx, trkIdx] of hungarianAssign(cost)) {
+      if (cost[detIdx][trkIdx] >= TRACK_INF_COST * 0.5) continue
+      const trk = state.tracks[trkIdx]
+      const det = raw[detIdx]
+      usedTrk.add(trkIdx)
+      trk.bbox = det.bbox
+      if (typeof det.lab_a === 'number') {
+        trk.lab_a = det.lab_a
+      }
+      trk.missed = 0
+      if (det.p_rotten >= 0.65) {
+        trk.rottenHits += 1
+      }
+      if (det.p_rotten >= 0.85 || trk.rottenHits >= 2) {
+        trk.daPhatHienHu = true
+      }
+      detToTrack.set(detIdx, trk)
     }
-    detToTrack.set(p.detIdx, trk)
   }
 
   state.tracks = state.tracks
     .map((t, idx) => (usedTrk.has(idx) ? t : { ...t, missed: t.missed + 1 }))
-    .filter((t) => t.missed <= 3)
+    .filter((t) => t.missed <= TRACK_MAX_MISSED)
 
   return raw.map((item, idx) => {
     let trk = detToTrack.get(idx)
@@ -119,14 +215,20 @@ function ganTrackIdOverlay(
       trk = {
         id: state.nextId++,
         bbox: item.bbox,
+        lab_a: typeof item.lab_a === 'number' ? item.lab_a : null,
         missed: 0,
         rottenHits: isRot ? 1 : 0,
         daPhatHienHu: item.p_rotten >= 0.85,
       }
       state.tracks.push(trk)
     }
-    // Match backend 0.65/0.85 rule so healthy tomatoes with borderline 0.50-0.64 do not flash red.
-    const chatLuong = trk.daPhatHienHu || item.p_rotten >= 0.65 ? 'Rotten' : 'Fresh'
+    // Match backend 0.35/0.65/0.85 rule: borderline scores show UNCERTAIN instead of Fresh.
+    const chatLuong =
+      trk.daPhatHienHu || item.p_rotten >= 0.65
+        ? 'Rotten'
+        : item.p_rotten <= 0.35
+          ? 'Fresh'
+          : 'UNCERTAIN'
     return { ...item, chat_luong: chatLuong, trackId: trk.id }
   })
 }
@@ -241,8 +343,13 @@ export function VideoEvalPanel({
       const sentTime = dangQuay ? null : video.currentTime
       canvas.toBlob(
         async (blob) => {
-          if (!blob || biHuy) {
+          if (biHuy) {
             dangGui = false
+            return
+          }
+          if (!blob) {
+            dangGui = false
+            henGio = window.setTimeout(quetMotKhung, 50)
             return
           }
           try {
@@ -318,12 +425,9 @@ export function VideoEvalPanel({
   const guiVideoPhanTich = useCallback(async (blob: Blob, tenFile: string) => {
     setLoi(null)
     setKetQua(null)
+    setChiHienQuaHu(false)
     setDangPhanTich(true)
-    const nextUrl = URL.createObjectURL(blob)
-    setPreviewUrl((cu) => {
-      if (cu) URL.revokeObjectURL(cu)
-      return nextUrl
-    })
+    setPreviewUrl(URL.createObjectURL(blob))
 
     try {
       const formData = new FormData()
@@ -356,6 +460,7 @@ export function VideoEvalPanel({
   async function batDauQuay() {
     setLoi(null)
     setKetQua(null)
+    setChiHienQuaHu(false)
     setQuaTrenVideo([])
     overlayTrackerRef.current = { nextId: 1, tracks: [] }
     setMsKhung(null)
@@ -543,13 +648,16 @@ export function VideoEvalPanel({
           quaTrenVideo.map((q) => {
             const qChin = nhanDoChin[q.do_chin] || nhanDoChin.UNCERTAIN
             const qCl = nhanChatLuong[q.chat_luong] || nhanChatLuong.UNCERTAIN
-            const laHu = q.chat_luong === 'Rotten'
+            const borderColor =
+              q.chat_luong === 'Rotten'
+                ? 'border-rose-500'
+                : q.chat_luong === 'UNCERTAIN'
+                  ? 'border-amber-400'
+                  : 'border-emerald-400'
             return (
               <div
                 key={q.trackId}
-                className={`absolute border-2 pointer-events-none rounded-md ${
-                  laHu ? 'border-rose-500' : 'border-emerald-400'
-                }`}
+                className={`absolute border-2 pointer-events-none rounded-md ${borderColor}`}
                 style={{
                   left: `${vungVideo.left + q.bbox[0] * vungVideo.width}%`,
                   top: `${vungVideo.top + q.bbox[1] * vungVideo.height}%`,
@@ -578,6 +686,11 @@ export function VideoEvalPanel({
               <span className="px-2 py-0.5 rounded bg-rose-50 text-rose-800 border border-rose-200">
                 Hư hỏng: {quaTrenVideo.filter((q) => q.chat_luong === 'Rotten').length}
               </span>
+              {quaTrenVideo.filter((q) => q.chat_luong === 'UNCERTAIN').length > 0 && (
+                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  Chưa rõ: {quaTrenVideo.filter((q) => q.chat_luong === 'UNCERTAIN').length}
+                </span>
+              )}
             </div>
           </div>
           {quaTrenVideo.length > 0 && (
@@ -717,6 +830,9 @@ export function VideoEvalPanel({
                         <p className="text-xs font-semibold text-rose-800">
                           Bằng chứng quả hư ({qua.bang_chung.length} mốc thời gian)
                         </p>
+                        <p className="text-[11px] text-slate-600">
+                          Lưu ý: Bản đồ nhiệt Grad-CAM++ đa tỉ lệ được nhân trọng số theo xác suất hư (giới hạn từ 0,15 đến 1,0); viền vàng đánh dấu vùng bất thường cục bộ theo không gian màu CIELAB khi xác suất hư từ 50% trở lên. Đây là bằng chứng hỗ trợ giải thích mô hình, không phải biên vùng hư tuyệt đối.
+                        </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {qua.bang_chung.map((bc, idx) => (
                             <div
@@ -754,7 +870,7 @@ export function VideoEvalPanel({
                                 <div className="space-y-1">
                                   <img
                                     src={bc.anh_heatmap}
-                                    alt={`Heatmap vùng hư quả #${qua.id}`}
+                                    alt={`Bản đồ Grad-CAM++ và viền bất thường CIELAB quả #${qua.id}`}
                                     className="w-full aspect-video object-contain bg-slate-900 rounded border border-slate-200"
                                   />
                                   <button
@@ -762,12 +878,12 @@ export function VideoEvalPanel({
                                     onClick={() =>
                                       taiAnhBase64(
                                         bc.anh_heatmap,
-                                        `qua-${qua.id}-heatmap-${bc.timestamp_s}s.jpg`
+                                        `qua-${qua.id}-gradcam-${bc.timestamp_s}s.jpg`
                                       )
                                     }
                                     className="w-full text-[11px] text-rose-700 hover:bg-rose-50 border border-rose-300 rounded py-1"
                                   >
-                                    Tải heatmap vùng hư
+                                    Tải Grad-CAM++
                                   </button>
                                 </div>
                               </div>

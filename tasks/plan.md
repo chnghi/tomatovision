@@ -1,11 +1,11 @@
 # Kế hoạch triển khai hệ thống TomatoVision
 
-> **Phạm vi:** Tài liệu ghi nhận toàn bộ kế hoạch từ giai đoạn 1 (29/11/2026) tới bản hoàn thiện cuối ngày 26/12/2026 (video nhiều quả, Hungarian tracking, khóa luồng Grad-CAM, đối chứng tham số và 2 video kiểm thử độc lập). Chi tiết vận hành hiện tại xem [README](../README.md).
+> **Phạm vi:** Tài liệu ghi nhận toàn bộ kế hoạch từ giai đoạn 1 (29/11/2026) tới bản hoàn thiện cuối ngày 27/12/2026 (bản nâng cấp v3: YOLO11n-seg v2, độ chín 76 đặc trưng + `SoftVote_HGB_SVM`, chất lượng `EfficientNet-B0 320×320`, Hungarian + Re-ID gallery, Multi-Scale Grad-CAM++ kèm viền `CIELAB ΔE`, kiểm định 2 video CVAT và stress-test NeSTCount). Chi tiết vận hành hiện tại xem [README](../README.md).
 
 **Đề tài:** Xây dựng hệ thống đánh giá và phân loại chất lượng ngoại quan của trái cà chua  
 **Môn học:** Xử lý ảnh số  
-**Ngày cập nhật:** 26/12/2026  
-**Trạng thái:** Đã hoàn tất toàn bộ triển khai, thực nghiệm đối chứng 5 tham số, kiểm định 2 video độc lập trên Google Drive và đồng bộ báo cáo cuối (< 30 trang).
+**Ngày cập nhật:** 27/12/2026  
+**Trạng thái:** Đã hoàn tất triển khai bản v3, rà soát toàn bộ mã nguồn, dọn dữ liệu trung gian/Augment không dùng, kiểm định 2 video độc lập có ground truth CVAT và stress-test NeSTCount; 112/112 test backend, ESLint và build frontend đều pass.
 
 ## 1. Tổng quan hệ thống
 
@@ -229,15 +229,16 @@ Nghị cung cấp sớm quy ước img/mask, manifest và mẫu mask để Lộc
 
 Chỉ ngày 21/12 được xác định là hạn báo cáo cuối theo thông tin hiện có; các mốc còn lại là kế hoạch nội bộ. Ngày chính thức của lần báo cáo 1 và 2 cần đối chiếu lịch giảng viên; mỗi mốc báo cáo phải có sản phẩm và số liệu thật đã hoàn thành.
 
-### Trạng thái hiện tại (26/12/2026)
+### Trạng thái hiện tại (27/12/2026)
 
-- [x] Khởi tạo repository, chuẩn hóa dữ liệu 3 bộ nguồn (`data/splits/`), kiểm thử tự động và CI.
-- [x] Huấn luyện và chốt đúng 3 checkpoint triển khai chính thức trong `models/`: `yolo11n-seg-tomato.pt`, `ripeness_best_model.joblib`, `quality_deep_best.pt` (đã dọn các checkpoint đối chứng thừa).
-- [x] Hoàn thiện luồng **Đánh giá Video nhiều quả**: `backend/vision/video_eval.py` (`IoUTracker` Hungarian kết hợp IoU + khoảng cách tâm + Lab `a*`, suy luận theo batch, lấy mẫu đều `cap.grab` mặc định `max_frames=20` tùy chỉnh `1–120`, quy tắc chất lượng `Rotten`/`Fresh`/`UNCERTAIN`), `_DEEP_QUALITY_LOCK` & `_YOLO_LOCK` chống xung đột đa luồng Grad-CAM, nén bằng chứng JPEG quality 82 (tối đa 2 mốc/quả hư).
-- [x] API FastAPI hiện hành: `GET /api/v1/health`, `POST /api/v1/analyze-frame` (`max_size=320`, crop `128 px`), `POST /api/v1/analyze-video` (giới hạn 200 MB); đã gỡ `/ws/realtime`.
-- [x] Giao diện React ([VideoEvalPanel.tsx](../frontend/src/VideoEvalPanel.tsx)): quay camera không giới hạn thời gian, tự động phát video tải lên kèm **Track ID xuyên suốt** không phần trăm, tự bỏ khung trễ (`> 0,65s`), khóa trạng thái `Hư hỏng` chống nhấp nháy, thống kê tổng quan và tải ảnh bằng chứng JPG.
-- [x] Thực nghiệm đối chứng 5 tham số (`scripts/ablation_video_upgrade.py` -> `reports/VIDEO_UPGRADE_EXPERIMENTS.md`) và đánh giá 2 video độc lập (`scripts/evaluate_external_videos.py`, bảng kê `data/external/video_eval_manifest.csv` kèm link Google Drive).
-- [x] Kiểm thử: `pytest backend/tests` đạt **109/109 passed**, `npm run lint` và `npm run build` sạch lỗi; báo cáo Word cục bộ đồng bộ 27 trang (`< 30 trang`, không đẩy `.docx` lên GitHub).
+- [x] Khởi tạo repository, chuẩn hóa dữ liệu 3 bộ nguồn (`data/splits/`), kiểm thử tự động và CI (`main`, `develop`, `big-update`).
+- [x] Huấn luyện và chốt đúng 3 checkpoint triển khai chính thức v3 trong `models/`: `yolo11n-seg-tomato.pt` v2 (`~6,0 MB`), `ripeness_best_model.joblib` v3 (`~8,2 MB`, 76 đặc trưng, `SoftVote_HGB_SVM` + `class_scales`), `quality_deep_best.pt` v3 (`~16,3 MB`, `EfficientNet-B0 320×320`, `weights_only=True`).
+- [x] Hoàn thiện luồng **Đánh giá Video nhiều quả**: `backend/vision/video_eval.py` (`IoUTracker` Hungarian + **Re-ID lost gallery** trên embedding `1280-dim` chuẩn hóa L2, suy luận theo batch, lấy mẫu đều `cap.grab` và nhánh fallback WebM không cắt cụt thời lượng, quy tắc chất lượng `Rotten`/`Fresh`/`UNCERTAIN`), `_DEEP_QUALITY_LOCK` & `_YOLO_LOCK`, Multi-Scale Grad-CAM++ nhân trọng số `p_rotten` kèm viền vàng `CIELAB ΔE`, nén bằng chứng JPEG quality 82 (tối đa 2 mốc/quả hư), hỗ trợ hiệu chuẩn kích thước thực bằng ArUco trong `geometry.py`.
+- [x] API FastAPI hiện hành: `GET /api/v1/health`, `POST /api/v1/analyze-frame` (`max_size=400`, crop `160 px`, giới hạn 10 MB), `POST /api/v1/analyze-video` (stream chunk 1 MB, giới hạn 200 MB), CORS cấu hình qua `TOMATOVISION_CORS_ORIGINS`, `_MODELS_LOCK` an toàn đa luồng.
+- [x] Giao diện React ([VideoEvalPanel.tsx](../frontend/src/VideoEvalPanel.tsx)): quay camera không giới hạn thời gian, tự động phát video tải lên kèm **Track ID xuyên suốt** không phần trăm, tách màu/bộ đếm cho `Tươi` / `Hư hỏng` / `Chưa rõ`, tự bỏ khung trễ (`> 0,65s`), xóa khung khi tua, reset bộ lọc khi đổi video, khóa trạng thái `Hư hỏng` chống nhấp nháy và tải ảnh bằng chứng JPG.
+- [x] Thực nghiệm đối chứng tham số (`reports/VIDEO_UPGRADE_EXPERIMENTS.md`), đánh giá 2 video độc lập có ground truth CVAT (`video_tong_hop.mp4`, `Video_ca_chua_hu.mp4`), stress-test NeSTCount (`tomato_01/02`) và đối chứng 3 backbone chất lượng (`reports/FINAL_EXPERIMENTAL_RESULTS.md`).
+- [x] Dọn dẹp `data/` (gỡ `Augment Dataset`, `Two Classes` trùng lặp và các thư mục crop/YOLO trung gian không dùng khi chạy hệ thống, giữ nguyên dữ liệu gốc, `data/splits/` và `data/external/`).
+- [x] Kiểm thử: `pytest backend/tests` đạt **112/112 passed**, `npm run lint` và `npm run build` sạch lỗi; báo cáo Word cục bộ đồng bộ (`*.docx` nằm trong `.gitignore`).
 
 Quản lý công việc: `main` là bản ổn định, `develop` là nhánh tích hợp, `feature/tv-XX-*` cho từng task. Tạo Issue theo `todo.md`, review PR vào develop, CI xanh trước merge. Không push dữ liệu gốc. Không đưa MSSV hoặc thông tin cá nhân không cần thiết vào repository public. Tỷ lệ đóng góp và kết quả chỉ công bố theo thực tế.
 

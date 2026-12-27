@@ -5,6 +5,8 @@ from backend.vision.preprocess import histogram_chuan
 def phan_nguong(img, T):
     return np.where(img > T, 255, 0).astype(np.uint8)
 def tim_nguong_otsu(img):
+    if img.min() == img.max():
+        return int(img.min())
     p = histogram_chuan(img)
     muc_xam = np.arange(256)
 

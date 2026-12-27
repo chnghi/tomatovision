@@ -30,10 +30,12 @@ raw_videos/
 !data/external/
 data/external/*
 !data/external/manifest_template.csv
+!data/external/video_eval_manifest.csv
 
 # Trained models
 models/*
 !models/.gitkeep
+!models/README.md
 
 # Generated outputs
 outputs/

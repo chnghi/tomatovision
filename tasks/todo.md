@@ -1,9 +1,9 @@
 Danh sách công việc chi tiết: TomatoVision
 
-> **Phạm vi:** Theo dõi tiến độ toàn dự án (phần 1–5 là kế hoạch gốc giai đoạn đầu; mục 7–8 ghi nhận bản nâng cấp cuối và hoàn thiện ngày 24–26/12/2026). Xem hướng dẫn vận hành mới nhất tại [README](../README.md).
-Cập nhật: 26/12/2026
+> **Phạm vi:** Theo dõi tiến độ toàn dự án (phần 1–5 là kế hoạch gốc giai đoạn đầu; mục 7–9 ghi nhận bản nâng cấp cuối, bản v3 và đợt rà soát toàn diện ngày 24–27/12/2026). Xem hướng dẫn vận hành mới nhất tại [README](../README.md).
+Cập nhật: 27/12/2026
 Kế hoạch liên quan: tasks/plan.md
-Trạng thái: Đã hoàn tất hệ thống đánh giá cà chua nhiều quả từ video, thực nghiệm đối chứng 5 tham số, kiểm định 2 video độc lập (kèm link Google Drive) và đồng bộ báo cáo cuối (< 30 trang); 109/109 test backend và build frontend đều pass.
+Trạng thái: Đã hoàn tất hệ thống v3, kiểm định 2 video độc lập có ground truth CVAT + stress-test NeSTCount, rà soát khắc phục toàn bộ lỗi code/UI và tối ưu dữ liệu; 112/112 test backend, ESLint và build frontend đều pass.
 0. Công việc chung và tiến độ hiện tại
 - [x] Khởi tạo GitHub, main/develop, README, .gitignore, .gitattributes.
 - [x] Khởi tạo Python 3.11, FastAPI, React + TypeScript + Vite + Tailwind CSS.
@@ -251,3 +251,11 @@ Trước khi commit, kiểm tra git status và git diff --cached --stat; chỉ a
 - [x] Tối ưu tốc độ phản hồi: mặc định `max_frames=20` (tùy chỉnh `1–120`), `conf=0,35` + lọc diện tích `0,5%–60%`, nén bằng chứng JPEG quality 82 (tối đa 2 mốc/quả hư, giảm ~10× payload JSON).
 - [x] Chạy thực nghiệm đối chứng 5 tham số (`scripts/ablation_video_upgrade.py`) và đánh giá 2 video độc lập (`scripts/evaluate_external_videos.py`, `video_tong_hop.mp4` & `Video_ca_chua_hu.mp4`) -> lưu tại `reports/VIDEO_UPGRADE_EXPERIMENTS.md` và `data/external/video_eval_manifest.csv` kèm link Google Drive.
 - [x] Chạy `pytest backend/tests` đạt **109/109 passed**, `npm run lint` & `npm run build` sạch lỗi, thêm `*.docx` vào `.gitignore` và push toàn bộ lên `origin/big-update`.
+
+9. Bản nâng cấp v3, rà soát toàn bộ mã nguồn và tối ưu dữ liệu (27/12/2026)
+- [x] Nâng cấp 3 mô hình v3: `YOLO11n-seg v2` (`max_area_ratio=0,90`), độ chín `SoftVote_HGB_SVM` 76 đặc trưng (gồm 10 đặc trưng 4 góc phần tư + `class_scales` cho `SEMI_RIPE`), chất lượng `EfficientNet-B0 320×320` kèm Re-ID `1280-dim` và Multi-Scale Grad-CAM++ có viền vàng `CIELAB ΔE`.
+- [x] Bổ sung hiệu chuẩn kích thước thực ArUco trong `geometry.py`, đánh giá CVAT MOTA/IDF1 cho 2 video độc lập và stress-test NeSTCount (`tomato_01/02`).
+- [x] Rà soát từng dòng code và khắc phục: đồng bộ `class_scales` trong `RipenessPredictor`, chống crash mask rỗng sau resize, bảo vệ `fitEllipse`/`aruco`, chuẩn hóa L2 cho Re-ID, đọc hết video WebM không có `CAP_PROP_FRAME_COUNT`, `weights_only=True` và lock cache model, giới hạn 413 cho `/analyze-frame` + stream chunk cho `/analyze-video`, reset bộ lọc UI, giữ vòng lặp realtime khi `toBlob` trả `null`, thêm màu/đếm `UNCERTAIN`, xóa `App.css` thừa, bật CI cho `big-update`.
+- [x] Đồng bộ `README.md`, `tasks/plan.md`, `tasks/todo.md`, `reports/FINAL_SYSTEM_ARCHITECTURE.md`, `reports/VIDEO_UPGRADE_EXPERIMENTS.md` và `.gitignore`.
+- [x] Tối ưu `data/`: xóa `Augment Dataset`, `Two Classes` trùng lặp và các thư mục crop/YOLO trung gian không dùng (~7,5 GB), giữ nguyên dữ liệu gốc, `data/splits/` và `data/external/`.
+- [x] Kiểm thử đạt **112/112 passed** (`pytest backend/tests -q`), `npm run lint` và `npm run build` sạch lỗi.

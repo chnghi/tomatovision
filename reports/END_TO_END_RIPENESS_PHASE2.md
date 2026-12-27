@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này lưu giữ kết quả đối chứng ở giai đoạn đầu (trước khi nâng cấp lên bản v3 cuối cùng). Số liệu và cấu hình triển khai chính thức mới nhất xem tại [README.md](../README.md), [FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md) và `reports/evidence/`.
+
 # KIỂM ĐỊNH PHÂN LOẠI ĐỘ CHÍN PHASE 2 (`YOLO11n-seg-tomato` + `SoftVotingTop3`)
 
 **Nguồn dữ liệu:** `outputs/end_to_end_ripeness_phase2.json`, `outputs/end_to_end_ripeness_phase2_test_preds.csv`.  

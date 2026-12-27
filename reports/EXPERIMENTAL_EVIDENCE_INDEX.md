@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này lưu giữ kết quả đối chứng ở giai đoạn đầu (trước khi nâng cấp lên bản v3 cuối cùng). Số liệu và cấu hình triển khai chính thức mới nhất xem tại [README.md](../README.md), [FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md) và `reports/evidence/`.
+
 # DANH MỤC MINH CHỨNG THỰC NGHIỆM (EXPERIMENTAL EVIDENCE INDEX)
 
 Tài liệu này lập danh mục toàn bộ bảng biểu, biểu đồ và file số liệu hiện có cho hệ thống TomatoVision, kèm nguồn dữ liệu, script tạo và trạng thái hợp lệ.

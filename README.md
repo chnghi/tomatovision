@@ -31,10 +31,10 @@ flowchart TD
 
 ## Ba file model cần có trong `models/`
 
-Các file checkpoint không đẩy lên GitHub (loại trừ qua `.gitignore`), tải trực tiếp tại Google Drive (`models/`): https://drive.google.com/drive/folders/16ZXit0nHqIGlbu9c19pEOlmdYSuUcHln
-- `models/yolo11n-seg-tomato.pt` (~5,7 MB) — Phân đoạn trái cà chua v2 (`0: tomato`, fine-tune trên `Laboro + Roboflow quả lỗi`)
-- `models/ripeness_best_model.joblib` (~7,8 MB) — Phân loại độ chín 3 lớp v3 (`SoftVote_HGB_SVM`, 76 đặc trưng có 10 đặc trưng 4 góc phần tư + hiệu chuẩn `SEMI_RIPE`)
-- `models/quality_deep_best.pt` (~15,6 MB) — Phân loại chất lượng v3 (`EfficientNet-B0 320×320`, 5 nguồn che nền đen `YOLO-seg v2`), Re-ID embedding `1280-dim` & Multi-Scale Grad-CAM++ (`20×20`) + viền `CIELAB ΔE`
+Các file checkpoint không đẩy lên GitHub (loại trừ qua `.gitignore`), tải trực tiếp tại Google Drive (`models/`): https://drive.google.com/drive/folders/16ZXit0nHqIGlbu9c19pEOlmdYSuUcHln (bảng SHA-256 đầy đủ xem [models/README.md](models/README.md)):
+- `models/yolo11n-seg-tomato.pt` (~5,71 MiB, SHA-256: `1e381f157c7664ca...`) — Phân đoạn trái cà chua v2 (`0: tomato`, fine-tune trên `Laboro + Roboflow quả lỗi`)
+- `models/ripeness_best_model.joblib` (~7,83 MiB, SHA-256: `fbe7de13dcd2220e...`) — Phân loại độ chín 3 lớp v3 (`SoftVote_HGB_SVM`, 76 đặc trưng có 10 đặc trưng 4 góc phần tư + hiệu chuẩn `SEMI_RIPE`)
+- `models/quality_deep_best.pt` (~15,59 MiB, SHA-256: `f9220fc230c56fa9...`) — Phân loại chất lượng v3 (`EfficientNet-B0 320×320`, 5 nguồn che nền đen `YOLO-seg v2`), Re-ID embedding `1280-dim` & giải thích mô hình `Multi-Scale Grad-CAM++` (`20×20` + `10×10`)
 
 ## Hướng dẫn cài đặt và chạy
 
@@ -87,11 +87,11 @@ Mở URL `https://...trycloudflare.com` được cấp. Cần cài `cloudflared`
 |---|---|
 | Phân đoạn `YOLO11n-seg v2` (`conf=0,35`, toàn bộ Laboro Test `1.996` crops & `200` crop bệnh) | IoU **0.7932** (`CI95 [0.7836, 0.8029]`), Dice **0.8669**, Boundary F1 **0.3971**, mask rỗng **0.75%** (`15/1.996`); bỏ sót quả bệnh **0.50%** |
 | Độ chín end-to-end v3 (`YOLO-seg v2 + SoftVote_HGB_SVM v3`, `1.996` crops, `7,83 MB`, 76 đặc trưng) | Accuracy toàn bộ **91.88%** (`+8.91%`), Macro-F1 **0.8880**, `SEMI_RIPE F1` **0.8128** (`Recall 85.84%`), UNCERTAIN **0.95%**, P50 **69.54 ms** |
-| Chất lượng `EfficientNet-B0 v3` (`320×320`, 5 nguồn che nền đen `YOLO-seg v2`, 0 rò rỉ) | Val (`1.359`): Acc **96.69%**, F1 **0.9578**; **Test độc lập (`1.280`)** @ `0,6588`: Acc **96.24%**, Macro-F1 **0.9461**, ROC-AUC **0.9878**, `Rotten Recall 92.61%` |
+| Chất lượng `EfficientNet-B0 v3` (`320×320`, 5 nguồn che nền đen `YOLO-seg v2`, 0 rò rỉ) | Val (`1.359`): Acc **96.69%**, F1 **0.9578**; **Test ảnh độc lập (`1.277` hợp lệ từ `1.280` xuất)** @ `0,6588`: Acc **96.24%**, Macro-F1 **0.9461**, ROC-AUC **0.9878**, `Rotten Recall 92.61%` (chỉ số mức ảnh, không suy trực tiếp cho toàn hệ thống video) |
 | Đối chứng 3 backbone trên Test độc lập 1.134 ảnh (chọn theo Val Macro-F1) | `EfficientNet-B0` (Val F1 **0.9537**, Test Acc 96.74%, 10.96 ms); `ResNet18` (Val F1 0.9486, Test Acc 97.18%, 3.66 ms); `MobileNetV3-Small` (Val F1 0.9422, Test Acc 97.35%, 6.87 ms) |
 | Độ trễ realtime `/api/v1/analyze-frame` (`400 px / 160 px` + `320×320` quality, GTX 1650) | Median **126.65 ms** (`7.90 FPS`), P95 **187.74 ms** |
-| Video độc lập `video_tong_hop.mp4` (`21` quả GT CVAT #2859714, `max_frames=20`) | 21 quả (`20 Chưa chín · 1 Đang chín`, `21/21 Tươi`, `0` mảnh 1 khung) trong **3,35 s**; `P=94,80%`, `R=91,11%`, `MOTA=0,4167`, `MAE=1` |
-| Video độc lập `Video_ca_chua_hu.mp4` (`6` quả GT CVAT #2859713, `max_frames=20`) | 6 quả (`5 Tươi · 1 Hư`, **2 ảnh Grad-CAM++ có viền `CIELAB ΔE`**) trong **2,51 s**; `P=99,08%`, `R=99,08%`, **`MOTA=0,9817`**, **`IDF1=0,9908`**, `MAE=0` |
+| Video độc lập `video_tong_hop.mp4` (`21` quả GT CVAT #2859714, `max_frames=20`) | 21 quả sau lọc (`MAE=0`; 22 track thô trước lọc `MAE=1`; tắt Re-ID ra 29 quả `MAE=8`) trong **3,35 s**; `P=94,80%`, `R=91,11%`, `MOTA=0,4167` (`80 IDSW` do bước 2,42s; `max_frames=40` tăng lên `0,5099`) |
+| Video độc lập `Video_ca_chua_hu.mp4` (`6` quả GT CVAT #2859713, `max_frames=20`) | 6 quả (`5 Tươi · 1 Hư`, **2 ảnh giải thích Grad-CAM++**) trong **2,51 s**; `P=99,08%`, `R=99,08%`, **`MOTA=0,9817`**, **`IDF1=0,9908`**, `MAE=0` |
 | Stress-test góc rộng `NeSTCount` (Zenodo `21636487`, `tomato_01/02`, `800` khung) | `MOTA = 0,5648 / 0,5575`, `IDF1 = 0,3906 / 0,3873` ở 30 FPS (chứng minh giới hạn góc xa `18×20 px`) |
 
 Kho video kiểm thử độc lập (Google Drive): https://drive.google.com/drive/folders/1ebXAJkIDJRtFYSlpstUywY1ggSeW9UKU?usp=sharing  

@@ -8,7 +8,7 @@
 
 Hệ thống được định vị trong dây chuyền phân loại cà chua sau thu hoạch gồm 5 khối:
 1. **Khối 1 (Cơ khí & thu nhận — ngoài phạm vi):** băng chuyền xoay trái, buồng sáng khuếch tán, camera RGB.
-2. **Khối 2 (Lõi Thị giác máy tính & AI — đóng góp chính):** phân đoạn & theo dõi đa quả (`deep_seg.py`, `video_eval.py`), phân loại độ chín 3 mức theo batch (`defects.py`, `features.py`, `ripeness.py`, `pipeline.py`), phân loại chất lượng `Fresh`/`Rotten` & xuất bằng chứng `Grad-CAM++` (`deep_quality.py`), hiệu chuẩn hình học 2D/ArUco (`geometry.py`).
+2. **Khối 2 (Lõi Thị giác máy tính & AI — đóng góp chính):** phân đoạn & theo dõi đa quả (`deep_seg.py`, `video_eval.py`), phân loại độ chín 3 mức theo batch (`defects.py`, `features.py`, `ripeness.py`, `pipeline.py`), phân loại chất lượng `Fresh`/`Rotten` & giải thích mô hình `Multi-Scale Grad-CAM++` (`deep_quality.py`).
 3. **Khối 3 (Ứng dụng QC Web — hỗ trợ kiểm chứng):** `backend/app/main.py` (FastAPI) và `frontend/src/VideoEvalPanel.tsx` (React/TypeScript).
 4. **Khối 4–5 (Điều khiển PLC/tay gạt & ERP — hướng mở rộng):** nhận kết quả JSON từ API để phân nhánh cơ khí và truy xuất lô hàng.
 

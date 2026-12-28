@@ -30,10 +30,13 @@ raw_videos/
 !data/external/
 data/external/*
 !data/external/manifest_template.csv
+!data/external/video_eval_manifest.csv
+!data/external/video_per_fruit_gt.csv
 
 # Trained models
 models/*
 !models/.gitkeep
+!models/README.md
 
 # Generated outputs
 outputs/
@@ -79,3 +82,7 @@ reports/quality_grid/
 
 # Training runs (local)
 runs/
+
+# Local Word reports
+*.docx
+~$*.docx

@@ -1,0 +1,62 @@
+{
+  "EfficientNet-B0": {
+    "params_millions": 4.01,
+    "size_mb": 15.59,
+    "p50_ms": 10.96,
+    "p95_ms": 11.72,
+    "val": {
+      "accuracy": 0.968,
+      "macro_f1": 0.9537,
+      "roc_auc": 0.9902,
+      "rotten_precision": 0.9646,
+      "rotten_recall": 0.8942
+    },
+    "test": {
+      "accuracy": 0.9674,
+      "macro_f1": 0.9433,
+      "roc_auc": 0.9923,
+      "rotten_precision": 0.9086,
+      "rotten_recall": 0.904
+    }
+  },
+  "ResNet18": {
+    "params_millions": 11.18,
+    "size_mb": 42.71,
+    "p50_ms": 3.66,
+    "p95_ms": 4.49,
+    "val": {
+      "accuracy": 0.9638,
+      "macro_f1": 0.9486,
+      "roc_auc": 0.988,
+      "rotten_precision": 0.9326,
+      "rotten_recall": 0.9088
+    },
+    "test": {
+      "accuracy": 0.9718,
+      "macro_f1": 0.9518,
+      "roc_auc": 0.9945,
+      "rotten_precision": 0.9029,
+      "rotten_recall": 0.9394
+    }
+  },
+  "MobileNetV3-Small": {
+    "params_millions": 1.52,
+    "size_mb": 5.93,
+    "p50_ms": 6.87,
+    "p95_ms": 7.13,
+    "val": {
+      "accuracy": 0.9596,
+      "macro_f1": 0.9422,
+      "roc_auc": 0.9883,
+      "rotten_precision": 0.9313,
+      "rotten_recall": 0.8905
+    },
+    "test": {
+      "accuracy": 0.9735,
+      "macro_f1": 0.9541,
+      "roc_auc": 0.9956,
+      "rotten_precision": 0.9242,
+      "rotten_recall": 0.9242
+    }
+  }
+}

@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này lưu giữ kết quả đối chứng ở giai đoạn đầu (trước khi nâng cấp lên bản v3 cuối cùng). Số liệu và cấu hình triển khai chính thức mới nhất xem tại [README.md](../README.md), [FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md) và `reports/evidence/`.
+
 # THỰC NGHIỆM ĐỐI CHỨNG PHÂN ĐOẠN: PRETRAINED COCO vs FINE-TUNED TOMATO
 
 **Nguồn dữ liệu:** `outputs/yolo_model_comparison.json`, `outputs/yolo_p2_val_crops.csv` (`scripts/evaluate_yolo_phase2.py`).

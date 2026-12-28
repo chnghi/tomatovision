@@ -6,7 +6,31 @@ from pathlib import Path
 from backend.vision.deep_quality import DEFAULT_DEEP_QUALITY_PATH
 from backend.vision.deep_seg import DEFAULT_YOLO_SEG_PATH
 from backend.vision.ripeness import DEFAULT_MODEL_PATH
-from backend.vision.pipeline import nap_cac_mo_hinh, phan_tich_toan_dien
+from backend.vision.pipeline import (
+    _du_doan_do_chin_nhieu_mask,
+    nap_cac_mo_hinh,
+    phan_tich_toan_dien,
+)
+
+
+def test_du_doan_do_chin_nhieu_mask_rong():
+    class _DummyModel:
+        classes_ = np.array(["RIPE", "SEMI_RIPE", "UNRIPE"])
+
+        def predict_proba(self, x):
+            return np.tile([0.1, 0.2, 0.7], (len(x), 1))
+
+    anh = np.full((64, 64, 3), 100, dtype=np.uint8)
+    mask_rong = np.zeros((64, 64), dtype=np.uint8)
+    goi = {
+        "model": _DummyModel(),
+        "feature_columns": ["lab_a_mean"],
+        "classes": ["RIPE", "SEMI_RIPE", "UNRIPE"],
+    }
+    kq = _du_doan_do_chin_nhieu_mask(anh, [mask_rong], goi)
+    assert len(kq) == 1
+    assert kq[0]["nhan"] == "UNCERTAIN"
+    assert kq[0]["is_uncertain"] is True
 
 
 def test_pipeline_anh_trong_loi():

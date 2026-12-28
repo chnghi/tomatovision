@@ -1,17 +1,17 @@
-# TomatoVision — giao diện camera
+# TomatoVision — giao diện phân tích video
 
-Ứng dụng React + TypeScript + Vite. Giao diện nhận kết quả độ chín, chất lượng và thời gian xử lý từ WebSocket, tổng hợp 10 khung hình.
+Ứng dụng React + TypeScript + Vite (`src/App.tsx`, `src/VideoEvalPanel.tsx`) hỗ trợ quay trực tiếp từ camera trình duyệt hoặc tải video có sẵn. Khi quay hoặc phát video, giao diện gửi khung hình JPEG tới `POST /api/v1/analyze-frame` để vẽ khung định vị, Track ID (Hungarian) và nhãn độ chín/chất lượng trực tiếp trên video; khi kết thúc quay hoặc chọn file, toàn bộ video được gửi tới `POST /api/v1/analyze-video` để tổng hợp từng quả và xuất ảnh bằng chứng `Grad-CAM++` cho quả hư.
 
 ## Chạy phát triển
 
-Cài Node.js 24 (khuyến nghị), rồi từ thư mục gốc dự án:
+Cài Node.js 20+ (khuyến nghị 24), rồi từ thư mục gốc dự án:
 
 ```powershell
 npm --prefix frontend ci
 npm --prefix frontend run dev -- --host
 ```
 
-Vite phục vụ cổng 5173 và chuyển tiếp `/api`, `/ws` đến backend cổng 8000. Cần khởi động backend trước khi quét. Để dùng camera điện thoại, mở link HTTPS từ tunnel và cấp quyền camera; xem [hướng dẫn gốc](../README.md).
+Vite phục vụ cổng `5173` và chuyển tiếp `/api` đến backend cổng `8000`. Cần khởi động backend trước khi chạy. Để dùng camera trên điện thoại, mở link HTTPS từ Cloudflare Tunnel và cấp quyền camera; xem [README.md](../README.md).
 
 ## Kiểm tra và build
 
@@ -20,4 +20,4 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-Thư mục `frontend/dist` được FastAPI phục vụ nếu đã build. Không có chức năng tải ảnh tĩnh hoặc hiển thị tỷ lệ khuyết tật.
+Thư mục `frontend/dist` được FastAPI tự động phục vụ tại `http://127.0.0.1:8000` sau khi build.

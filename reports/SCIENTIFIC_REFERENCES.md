@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này tổng hợp 14 tài liệu tham khảo đầu tiên từ giai đoạn Phase 1/2 (khi hệ thống còn dùng 69 đặc trưng, `SoftVotingTop3` và luồng camera 10 khung hình). Danh mục đầy đủ 23 tài liệu tham khảo `[1]–[23]` cho bản v3 (bổ sung Hungarian, DeepSORT, Grad-CAM++, CLEAR MOT, IDF1 và NeSTCount) được trình bày trong báo cáo chính thức `TomatoVision_BaoCao_Final.docx`.
+
 # TỔNG HỢP TÀI LIỆU NGHIÊN CỨU ĐÃ XÁC MINH (SCIENTIFIC REFERENCES)
 
 Tài liệu này tổng hợp các công trình nghiên cứu học thuật và tài liệu kỹ thuật chính thức làm cơ sở cho kiến trúc TomatoVision, phân tách rõ phần kế thừa lý thuyết và phần cấu hình/triển khai của nhóm.

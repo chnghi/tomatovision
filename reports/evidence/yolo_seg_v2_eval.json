@@ -1,0 +1,24 @@
+{
+  "dataset": {
+    "train_total": 1712,
+    "val_total": 933,
+    "test_laboro_only": 161,
+    "rf_train_added": 1198,
+    "rf_val_added": 804
+  },
+  "v1_metrics": {
+    "laboro_iou_mean": 0.7441,
+    "laboro_dice_mean": 0.8036,
+    "laboro_empty_rate_pct": 9.67,
+    "diseased_empty_rate_pct": 24.5,
+    "diseased_n": 200
+  },
+  "v2_metrics": {
+    "laboro_iou_mean": 0.7875,
+    "laboro_dice_mean": 0.8591,
+    "laboro_empty_rate_pct": 0.67,
+    "diseased_empty_rate_pct": 0.5,
+    "diseased_n": 200
+  },
+  "deployed_v2": true
+}

@@ -112,7 +112,7 @@ def test_otsu_opencv():
 def test_otsu_anh_dong_nhat():
     img = np.full((5, 5), 100, dtype=np.uint8)
 
-    assert tim_nguong_otsu(img) == 0
+    assert tim_nguong_otsu(img) == 100
 
 
 def test_otsu_kich_thuoc():

@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này lưu giữ kết quả đối chứng ở giai đoạn đầu (trước khi nâng cấp lên bản v3 cuối cùng). Số liệu và cấu hình triển khai chính thức mới nhất xem tại [README.md](../README.md), [FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md) và `reports/evidence/`.
+
 # THỰC NGHIỆM 03 — NGHIÊN CỨU PHÂN TÍCH ĐÓNG GÓP (ABLATION STUDY)
 
 Tài liệu này tổng hợp 3 thực nghiệm Ablation Study nhằm đánh giá đóng góp riêng lẻ của từng nhóm đặc trưng, xử lý phản quang (`INPAINT_TELEA`) và cơ chế kết hợp mô hình (`SoftVotingTop3`).

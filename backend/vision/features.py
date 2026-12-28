@@ -72,7 +72,25 @@ SHAPE_FEATURE_COLUMNS: list[str] = [
     "solidity",
 ]
 
-FEATURE_COLUMNS: list[str] = COLOR_FEATURE_COLUMNS + SHAPE_FEATURE_COLUMNS
+QUADRANT_FEATURE_COLUMNS: list[str] = [
+    "quad_lab_a_min",
+    "quad_lab_a_max",
+    "quad_lab_a_range",
+    "quad_lab_a_std",
+    "quad_rg_range",
+    "quad_green_max",
+    "quad_red_max",
+    "quad_yellow_max",
+    "bicolor_index",
+    "quad_transition_ratio",
+]
+
+FEATURE_COLUMNS: list[str] = COLOR_FEATURE_COLUMNS + SHAPE_FEATURE_COLUMNS + QUADRANT_FEATURE_COLUMNS
+FEATURE_COLUMNS_V3: list[str] = (
+    [c for c in COLOR_FEATURE_COLUMNS if c not in ("red_ratio", "yellow_orange_ratio", "hsv_h_circular_mean_deg")]
+    + SHAPE_FEATURE_COLUMNS
+    + QUADRANT_FEATURE_COLUMNS
+)
 
 
 def phan_doan_hybrid_or(img: np.ndarray) -> np.ndarray:
@@ -169,7 +187,7 @@ def extract_color_features(img: np.ndarray, fg: np.ndarray) -> dict[str, float]:
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
-    xam = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    xam = cv2.GaussianBlur(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (3, 3), 0)
 
     rgb_fg = rgb[fg].astype(np.float32)
     hsv_fg = hsv[fg].astype(np.float32)
@@ -220,25 +238,22 @@ def extract_color_features(img: np.ndarray, fg: np.ndarray) -> dict[str, float]:
     )
 
     co_mau = (s_fg >= 40.0) & (v_fg >= 40.0)
-    so_px =float(len(h_fg))
-    ty_le_do =float(np.sum(co_mau & ((h_fg <= 10.0) | (h_fg >= 170.0))) / so_px)
-    ty_le_xanh =float(np.sum(co_mau & (h_fg >= 35.0) & (h_fg <= 85.0)) / so_px)
+    so_px = float(len(h_fg))
+    pure_red = float(np.sum(co_mau & ((h_fg <= 8.0) | (h_fg >= 172.0))) / so_px)
+    orange = float(np.sum(co_mau & (h_fg >= 9.0) & (h_fg <= 24.0)) / so_px)
+    yellow = float(np.sum(co_mau & (h_fg >= 25.0) & (h_fg <= 34.0)) / so_px)
+    ty_le_xanh = float(np.sum(co_mau & (h_fg >= 35.0) & (h_fg <= 85.0)) / so_px)
+    ty_le_do = float(np.sum(co_mau & ((h_fg <= 10.0) | (h_fg >= 170.0))) / so_px)
 
     dac_trung["red_ratio"] = ty_le_do
     dac_trung["green_ratio"] = ty_le_xanh
     dac_trung["yellow_orange_ratio"] = float(
         np.sum(co_mau & (h_fg >= 11.0) & (h_fg <= 34.0)) / so_px
     )
-    dac_trung["pure_red_ratio"] = float(
-        np.sum(co_mau & ((h_fg <= 8.0) | (h_fg >= 172.0))) / so_px
-    )
-    dac_trung["orange_ratio"] = float(
-        np.sum(co_mau & (h_fg >= 9.0) & (h_fg <= 24.0)) / so_px
-    )
-    dac_trung["yellow_ratio"] = float(
-        np.sum(co_mau & (h_fg >= 25.0) & (h_fg <= 35.0)) / so_px
-    )
-    dac_trung["red_to_green_ratio"] = float((ty_le_do + 1e-4) / (ty_le_xanh + 1e-4))
+    dac_trung["pure_red_ratio"] = pure_red
+    dac_trung["orange_ratio"] = orange
+    dac_trung["yellow_ratio"] = yellow
+    dac_trung["red_to_green_ratio"] = float((pure_red + orange + 1e-4) / (ty_le_xanh + 1e-4))
 
     a_p10, a_p25, a_p50, a_p75, a_p90 = np.percentile(a_fg, [10, 25, 50, 75, 90])
     b_p10, b_p50, b_p90 = np.percentile(lab_b_fg, [10, 50, 90])
@@ -297,6 +312,62 @@ def extract_color_features(img: np.ndarray, fg: np.ndarray) -> dict[str, float]:
     hist_a = hist_a.astype(np.float64) / so_px
     for i, val in enumerate(hist_a):
         dac_trung[f"hist_a_{i}"] = float(val)
+
+    # Spatial quadrant color distribution to capture uneven ripening (SEMI_RIPE).
+    ys, xs = np.where(fg)
+    y1, y2 = int(ys.min()), int(ys.max())
+    x1, x2 = int(xs.min()), int(xs.max())
+    ym, xm = (y1 + y2) // 2, (x1 + x2) // 2
+    q_slices = (
+        (slice(y1, ym + 1), slice(x1, xm + 1)),
+        (slice(y1, ym + 1), slice(xm + 1, x2 + 1)),
+        (slice(ym + 1, y2 + 1), slice(x1, xm + 1)),
+        (slice(ym + 1, y2 + 1), slice(xm + 1, x2 + 1)),
+    )
+    q_a_means, q_rg_means, q_greens, q_reds, q_yellows = [], [], [], [], []
+    rgb_f = rgb.astype(np.float32)
+    h_ch = hsv[:, :, 0].astype(np.float32)
+    s_ch = hsv[:, :, 1].astype(np.float32)
+    v_ch = hsv[:, :, 2].astype(np.float32)
+    for sy, sx in q_slices:
+        qfg = fg[sy, sx]
+        if int(np.count_nonzero(qfg)) < 5:
+            continue
+        q_a_means.append(float(np.mean(kenh_a[sy, sx][qfg])))
+        qr = rgb_f[sy, sx, 0][qfg]
+        qg = rgb_f[sy, sx, 1][qfg]
+        q_rg_means.append(float(np.mean(qr - qg)))
+        qh = h_ch[sy, sx][qfg]
+        qs = s_ch[sy, sx][qfg]
+        qv = v_ch[sy, sx][qfg]
+        qvalid = (qs >= 40.0) & (qv >= 40.0)
+        qn = float(len(qh))
+        q_greens.append(float(np.sum(qvalid & (qh >= 35.0) & (qh <= 85.0)) / qn))
+        q_reds.append(float(np.sum(qvalid & ((qh <= 8.0) | (qh >= 172.0))) / qn))
+        q_yellows.append(float(np.sum(qvalid & (qh >= 9.0) & (qh <= 34.0)) / qn))
+
+    if not q_a_means:
+        q_a_means = [float(np.mean(a_fg))]
+        q_rg_means = [float(np.mean(hieu_rg))]
+        q_greens = [ty_le_xanh]
+        q_reds = [pure_red]
+        q_yellows = [orange + yellow]
+
+    red_like = pure_red + orange
+    dac_trung.update(
+        {
+            "quad_lab_a_min": float(min(q_a_means)),
+            "quad_lab_a_max": float(max(q_a_means)),
+            "quad_lab_a_range": float(max(q_a_means) - min(q_a_means)),
+            "quad_lab_a_std": float(np.std(q_a_means)),
+            "quad_rg_range": float(max(q_rg_means) - min(q_rg_means)),
+            "quad_green_max": float(max(q_greens)),
+            "quad_red_max": float(max(q_reds)),
+            "quad_yellow_max": float(max(q_yellows)),
+            "bicolor_index": float(min(red_like, ty_le_xanh)),
+            "quad_transition_ratio": float(np.mean(q_yellows)),
+        }
+    )
 
     return dac_trung
 

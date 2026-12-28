@@ -1,0 +1,76 @@
+{
+  "input_size": 320,
+  "train_seconds": 905.6,
+  "dataset": {
+    "exported_counts": {
+      "train": {
+        "Fresh": 1814,
+        "Rotten": 1296
+      },
+      "val": {
+        "Fresh": 996,
+        "Rotten": 363
+      },
+      "test": {
+        "Fresh": 996,
+        "Rotten": 284
+      }
+    },
+    "empty_yolo_v2": 27
+  },
+  "val_at_0.5": {
+    "accuracy": 0.9668874172185431,
+    "balanced_accuracy": 0.958150784958014,
+    "macro_f1": 0.9577500402429917,
+    "roc_auc": 0.9849549714007545,
+    "rotten_precision": 0.9368131868131868,
+    "rotten_recall": 0.9393939393939394,
+    "cm": [
+      [
+        973,
+        23
+      ],
+      [
+        22,
+        341
+      ]
+    ]
+  },
+  "calibrated_val_thr": 0.6588,
+  "test_at_0.5": {
+    "accuracy": 0.9600626468285043,
+    "balanced_accuracy": 0.9516935449555338,
+    "macro_f1": 0.9433231252822878,
+    "roc_auc": 0.9878019375062054,
+    "rotten_precision": 0.8896321070234113,
+    "rotten_recall": 0.9366197183098591,
+    "cm": [
+      [
+        960,
+        33
+      ],
+      [
+        18,
+        266
+      ]
+    ]
+  },
+  "test_at_cal_thr": {
+    "accuracy": 0.9624119028974158,
+    "balanced_accuracy": 0.9494330028509426,
+    "macro_f1": 0.9460669411888925,
+    "roc_auc": 0.9878019375062054,
+    "rotten_precision": 0.906896551724138,
+    "rotten_recall": 0.926056338028169,
+    "cm": [
+      [
+        966,
+        27
+      ],
+      [
+        21,
+        263
+      ]
+    ]
+  }
+}

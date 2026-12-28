@@ -1,3 +1,5 @@
+> **Lưu ý phạm vi lịch sử (Phase 1 / Phase 2):** Tài liệu này lưu giữ kết quả đối chứng ở giai đoạn đầu (trước khi nâng cấp lên bản v3 cuối cùng). Số liệu và cấu hình triển khai chính thức mới nhất xem tại [README.md](../README.md), [FINAL_EXPERIMENTAL_RESULTS.md](FINAL_EXPERIMENTAL_RESULTS.md) và `reports/evidence/`.
+
 # THỰC NGHIỆM ĐỐI CHỨNG MÔ HÌNH PHÂN LOẠI CHẤT LƯỢNG (`Fresh` / `Rotten`)
 
 **Nguồn dữ liệu:** `outputs/quality_model_comparison.json`, `outputs/quality_model_comparison.csv` (`scripts/compare_quality_models.py`).  

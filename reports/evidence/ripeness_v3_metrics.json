@@ -1,0 +1,24 @@
+{
+  "best_model": "SoftVote_HGB_SVM",
+  "num_features": 76,
+  "class_scales": {
+    "UNRIPE": 1.0,
+    "SEMI_RIPE": 1.85,
+    "RIPE": 1.0
+  },
+  "val_macro_f1_raw": 0.9147,
+  "val_macro_f1_cal": 0.9177,
+  "test_raw": {
+    "accuracy": 0.9514,
+    "macro_f1": 0.917,
+    "semi_ripe_f1": 0.855
+  },
+  "test_calibrated": {
+    "accuracy": 0.9499,
+    "macro_f1": 0.9151,
+    "semi_ripe_f1": 0.8563,
+    "semi_ripe_recall": 0.8614,
+    "semi_ripe_precision": 0.8513
+  },
+  "size_mb": 7.83
+}

@@ -76,7 +76,8 @@ def test_loc_tb():
 
     assert out.shape == img.shape
     assert out[1, 1] == pytest.approx(5)
-    assert out[0, 0] == pytest.approx(12 / 9)
+    # Edge-padded 3x3 window at (0,0): [1,1,2; 1,1,2; 4,4,5] -> 21 / 9
+    assert out[0, 0] == pytest.approx(21 / 9)
 
 def test_kernel_gauss():
     kernel = kernel_gauss(3, 1)
@@ -121,7 +122,7 @@ def test_gauss_opencv():
 
     mau = cv2.GaussianBlur(
         img, (3, 3), 1,
-        borderType=cv2.BORDER_CONSTANT
+        borderType=cv2.BORDER_REPLICATE
     )
 
     np.testing.assert_allclose(out, mau, atol=1e-5)
@@ -167,6 +168,9 @@ def test_trung_vi_loi():
 
     with pytest.raises(ValueError):
         loc_trung_vi(img, 4)
+
+    with pytest.raises(ValueError):
+        loc_trung_vi(np.zeros((5, 5, 3), dtype=np.uint8), 3)
 
 def test_anh_mau():
     img = np.full((5, 5, 3), 100, dtype=np.uint8)

@@ -1,0 +1,157 @@
+{
+  "exp1_yolo_conf": {
+    "laboro_test_n": 300,
+    "configs": {
+      "conf_0.20": {
+        "iou_mean": 0.7559,
+        "dice_mean": 0.818,
+        "empty_rate_pct": 7.33,
+        "ms_per_crop": 26.03
+      },
+      "conf_0.45": {
+        "iou_mean": 0.7351,
+        "dice_mean": 0.7929,
+        "empty_rate_pct": 11.33,
+        "ms_per_crop": 18.94
+      }
+    },
+    "video_garden_noise": {
+      "conf_0.20": {
+        "frames": 12,
+        "total_detections": 107,
+        "detections_below_045": 12
+      },
+      "conf_0.45": {
+        "frames": 12,
+        "total_detections": 95,
+        "detections_below_045": 0
+      }
+    }
+  },
+  "exp2_crop_size": {
+    "laboro_test_n": 300,
+    "sizes": {
+      "crop_160": {
+        "accuracy": 0.88,
+        "macro_f1": 0.8787,
+        "ms_per_crop": 66.7
+      },
+      "crop_320": {
+        "accuracy": 0.8767,
+        "macro_f1": 0.8756,
+        "ms_per_crop": 90.24
+      }
+    },
+    "agreement_160_vs_320_pct": 98.33
+  },
+  "exp3_sampling_frames": {
+    "video": "YTSave.to_YouTube_Media_3_sd78TAkcY_Trồng-Và-Thu-Hoạch-Cà-Chua-Cho-Sai-Quả-Không-Ngờ_001_480p.mp4",
+    "configs": {
+      "max_24": {
+        "frames_analyzed": 24,
+        "avg_step_s": 2.02,
+        "tracks_detected": 27,
+        "uncertain_ripeness": 0,
+        "total_ms": 7820.7
+      },
+      "max_48": {
+        "frames_analyzed": 48,
+        "avg_step_s": 1.01,
+        "tracks_detected": 31,
+        "uncertain_ripeness": 0,
+        "total_ms": 15136.8
+      },
+      "max_60": {
+        "frames_analyzed": 60,
+        "avg_step_s": 0.81,
+        "tracks_detected": 37,
+        "uncertain_ripeness": 0,
+        "total_ms": 18334.0
+      }
+    }
+  },
+  "exp4_tracking": {
+    "frames": 48,
+    "greedy_iou_only": {
+      "total_tracks": 126,
+      "mean_frames_per_track": 3.01,
+      "single_frame_fragments": 57
+    },
+    "hungarian_iou_center_lab": {
+      "total_tracks": 34,
+      "mean_frames_per_track": 11.15,
+      "single_frame_fragments": 5
+    }
+  },
+  "exp5_quality_rule": {
+    "old_correct_count": 4,
+    "new_correct_count": 8,
+    "total_cases": 8,
+    "cases": [
+      {
+        "case": "Single frame 84% Rotten",
+        "expected": "Rotten",
+        "old_rule": "Fresh (0.16)",
+        "new_rule": "Rotten (0.84)",
+        "old_correct": false,
+        "new_correct": true
+      },
+      {
+        "case": "Single frame 50% borderline",
+        "expected": "UNCERTAIN",
+        "old_rule": "Fresh (0.50)",
+        "new_rule": "UNCERTAIN (0.50)",
+        "old_correct": false,
+        "new_correct": true
+      },
+      {
+        "case": "Single frame 12% Fresh",
+        "expected": "Fresh",
+        "old_rule": "Fresh (0.88)",
+        "new_rule": "Fresh (0.88)",
+        "old_correct": true,
+        "new_correct": true
+      },
+      {
+        "case": "Rotating: 1/6 frame 78% borderline",
+        "expected": "UNCERTAIN",
+        "old_rule": "Fresh (0.79)",
+        "new_rule": "UNCERTAIN (0.78)",
+        "old_correct": false,
+        "new_correct": true
+      },
+      {
+        "case": "Rotating: 1/6 frame 91% clear rot",
+        "expected": "Rotten",
+        "old_rule": "Rotten (0.91)",
+        "new_rule": "Rotten (0.91)",
+        "old_correct": true,
+        "new_correct": true
+      },
+      {
+        "case": "Rotating: 2/6 frames 70%, 74% rot",
+        "expected": "Rotten",
+        "old_rule": "Rotten (0.72)",
+        "new_rule": "Rotten (0.72)",
+        "old_correct": true,
+        "new_correct": true
+      },
+      {
+        "case": "All clean Fresh (6 frames)",
+        "expected": "Fresh",
+        "old_rule": "Fresh (0.91)",
+        "new_rule": "Fresh (0.91)",
+        "old_correct": true,
+        "new_correct": true
+      },
+      {
+        "case": "Moderate rot mean>=0.50",
+        "expected": "Rotten",
+        "old_rule": "Fresh (0.47)",
+        "new_rule": "Rotten (0.53)",
+        "old_correct": false,
+        "new_correct": true
+      }
+    ]
+  }
+}
